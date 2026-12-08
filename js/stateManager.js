@@ -3,7 +3,8 @@
 
 const STORAGE_KEY = "spendwise_user_ledger_v1";
 const FREQUENCIES = ["once", "daily", "weekly", "monthly", "yearly"];
-const LIST_NAMES = ["incomes", "obligations", "expenses", "events", "loans"];
+const LIST_NAMES = ["incomes", "obligations", "expenses", "events", "loans", "installments"];
+const INSTALLMENT_FREQUENCIES = ["weekly", "monthly"];
 const LOAN_FREQUENCIES = ["weekly", "monthly"];
 export const EXPENSE_CATEGORIES = ["food", "transport", "shopping", "health", "fun", "other"];
 
@@ -24,6 +25,7 @@ function createDefaultState() {
     expenses: [],
     events: [],
     loans: [],
+    installments: [],
   };
 }
 
@@ -41,6 +43,7 @@ function loadState() {
       expenses: Array.isArray(saved.expenses) ? saved.expenses : [],
       events: Array.isArray(saved.events) ? saved.events : [],
       loans: Array.isArray(saved.loans) ? saved.loans : [],
+      installments: Array.isArray(saved.installments) ? saved.installments : [],
     };
   } catch (error) {
     console.error("Could not read saved data:", error);
@@ -188,6 +191,44 @@ function buildLoan(data) {
   };
 }
 
+// Check an installment plan. Return an error message, or null if it is fine.
+function validateInstallment(data) {
+  if (!data.name || !String(data.name).trim()) return "Please enter a name.";
+  const amount = Number(data.amount);
+  if (!Number.isFinite(amount) || amount <= 0) return "Payment amount must be more than 0.";
+  if (!/^[A-Za-z]{3}$/.test(data.currency || "")) return "Currency must be a 3 letter code, like USD.";
+  if (!INSTALLMENT_FREQUENCIES.includes(data.frequency)) return "Please pick weekly or monthly.";
+  if (!data.startDate || Number.isNaN(new Date(data.startDate).getTime())) {
+    return "Please pick the first payment date.";
+  }
+  const totalPayments = Number(data.totalPayments);
+  if (!Number.isInteger(totalPayments) || totalPayments < 1) {
+    return "Number of payments must be a whole number, 1 or more.";
+  }
+  const paymentsDone = Number(data.paymentsDone || 0);
+  if (!Number.isInteger(paymentsDone) || paymentsDone < 0) {
+    return "Payments done must be a whole number, 0 or more.";
+  }
+  if (paymentsDone > totalPayments) return "Payments done cannot be more than the number of payments.";
+  return null;
+}
+
+// Turn the form data into a clean saved installment plan.
+// paidAsOf is the date the "payments done" number was typed.
+function buildInstallment(data) {
+  return {
+    id: makeId(),
+    name: String(data.name).trim(),
+    amount: Number(data.amount),
+    currency: data.currency.toUpperCase(),
+    frequency: data.frequency,
+    startDate: data.startDate,
+    totalPayments: Number(data.totalPayments),
+    paymentsDone: Number(data.paymentsDone || 0),
+    paidAsOf: todayText(),
+  };
+}
+
 // ---------- Public functions ----------
 
 // Get a copy of the data. Changing the copy will not change the real data.
@@ -265,19 +306,37 @@ export function addLoan(data) {
   return { ok: true };
 }
 
-// listName is "incomes", "obligations", "expenses", "events" or "loans".
+export function addInstallment(data) {
+  const error = validateInstallment(data);
+  if (error) return { ok: false, error };
+  state.installments.push(buildInstallment(data));
+  commit();
+  return { ok: true };
+}
+
+// listName is "incomes", "obligations", "expenses", "events", "loans" or "installments".
 export function updateItem(listName, id, changes) {
   if (!LIST_NAMES.includes(listName)) return { ok: false, error: "Unknown list." };
   const index = state[listName].findIndex((item) => item.id === id);
   if (index === -1) return { ok: false, error: "Item not found." };
   const merged = { ...state[listName][index], ...changes };
-  const validators = { expenses: validateExpense, events: validateEvent, loans: validateLoan };
+  const validators = {
+    expenses: validateExpense,
+    events: validateEvent,
+    loans: validateLoan,
+    installments: validateInstallment,
+  };
   const error = (validators[listName] || validateItem)(merged);
   if (error) return { ok: false, error };
   if (listName === "loans") {
     merged.totalOwed = Number(merged.totalOwed);
     merged.amountPaid = Number(merged.amountPaid || 0);
     if (merged.amountPaid !== state.loans[index].amountPaid) merged.paidAsOf = todayText();
+  }
+  if (listName === "installments") {
+    merged.totalPayments = Number(merged.totalPayments);
+    merged.paymentsDone = Number(merged.paymentsDone || 0);
+    if (merged.paymentsDone !== state.installments[index].paymentsDone) merged.paidAsOf = todayText();
   }
   state[listName][index] = { ...merged, id, amount: Number(merged.amount), currency: merged.currency.toUpperCase() };
   commit();

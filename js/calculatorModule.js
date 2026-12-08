@@ -144,6 +144,36 @@ function sumLoans(loans, from, to, baseCurrency, rates, skipped) {
   return total;
 }
 
+// Add up the installment payments that fall inside the window.
+// Payments from the "paid as of" date on are counted off the payments left,
+// and the plan stops when no payments are left.
+function sumInstallments(plans, from, to, baseCurrency, rates, skipped) {
+  let total = 0;
+  for (const plan of plans) {
+    let left = plan.totalPayments - plan.paymentsDone;
+    if (left <= 0) continue;
+
+    const since = plan.paidAsOf ? parseDate(plan.paidAsOf) : from;
+    let inWindow = 0;
+
+    for (const date of getOccurrences(plan, since, to)) {
+      if (left <= 0) break;
+      left -= 1;
+      if (date >= from) inWindow += plan.amount;
+    }
+
+    if (inWindow === 0) continue;
+
+    const rate = getRate(plan.currency, baseCurrency, rates);
+    if (rate === null) {
+      skipped.push({ id: plan.id, name: plan.name, currency: plan.currency });
+      continue;
+    }
+    total += inWindow * rate;
+  }
+  return total;
+}
+
 // Add up the events that fall inside the window.
 function sumEvents(events, from, to, baseCurrency, rates, skipped) {
   let total = 0;
@@ -203,7 +233,15 @@ export function calculateSafeSpending(state, options = {}) {
   const bills = sumItems(state.obligations, today, lastDay, baseCurrency, rates, skipped);
   const eventCosts = sumEvents(state.events || [], today, lastDay, baseCurrency, rates, skipped);
   const loanCosts = sumLoans(state.loans || [], today, lastDay, baseCurrency, rates, skipped);
-  const liabilities = bills + eventCosts + loanCosts;
+  const installmentCosts = sumInstallments(
+    state.installments || [],
+    today,
+    lastDay,
+    baseCurrency,
+    rates,
+    skipped
+  );
+  const liabilities = bills + eventCosts + loanCosts + installmentCosts;
   const spent = sumExpenses(
     state.expenses || [],
     state.settings.balanceDate,
