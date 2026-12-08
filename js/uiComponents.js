@@ -74,6 +74,22 @@ const DETAIL_BUILDERS = {
     capitalize(item.category || "other"),
   ],
   event: (item) => [formatMoney(item.amount, item.currency), formatDate(item.date)],
+  loan: (item) => {
+    const details = [
+      formatMoney(item.amount, item.currency),
+      FREQUENCY_LABELS[item.frequency],
+      `from ${formatDate(item.startDate)}`,
+    ];
+    if (item.endDate) details.push(`until ${formatDate(item.endDate)}`);
+    details.push(`Total owed ${formatMoney(item.totalOwed, item.currency)}`);
+    return details;
+  },
+  installment: (item) => [
+    formatMoney(item.amount, item.currency),
+    FREQUENCY_LABELS[item.frequency],
+    `from ${formatDate(item.startDate)}`,
+    `${item.totalPayments} payments`,
+  ],
 };
 
 // Make one element. We use textContent, so user words can never run as code.
@@ -343,6 +359,32 @@ export function renderSettingsForm(panel, settings, onSave) {
     message.classList.toggle("form-message--error", !result.ok);
     message.hidden = false;
   });
+}
+
+// ---------- Tabs ----------
+
+// Make tab buttons switch panels.
+// Buttons have data-tab="name". Panels have data-tab-panel="name".
+// The first button starts as the open one.
+export function setupTabs(container) {
+  const buttons = container.querySelectorAll("[data-tab]");
+  const panels = container.querySelectorAll("[data-tab-panel]");
+
+  function openTab(name) {
+    buttons.forEach((button) => {
+      const isOpen = button.dataset.tab === name;
+      button.setAttribute("aria-selected", String(isOpen));
+      button.classList.toggle("active", isOpen);
+    });
+    panels.forEach((panel) => {
+      panel.hidden = panel.dataset.tabPanel !== name;
+    });
+  }
+
+  buttons.forEach((button) => {
+    button.addEventListener("click", () => openTab(button.dataset.tab));
+  });
+  openTab(buttons[0].dataset.tab);
 }
 
 // ---------- Lists and table ----------

@@ -10,6 +10,8 @@ import {
   addObligation,
   addExpense,
   addEvent,
+  addLoan,
+  addInstallment,
   removeItem,
 } from "./stateManager.js";
 import { calculateSafeSpending } from "./calculatorModule.js";
@@ -22,6 +24,7 @@ import {
   renderMetrics,
   renderAlertBanner,
   renderStatusBadge,
+  setupTabs,
 } from "./uiComponents.js";
 
 // ---------- Small helper pieces (at the top) ----------
@@ -39,6 +42,11 @@ const expenseForm = document.getElementById("expense-form");
 const eventForm = document.getElementById("event-form");
 const expenseList = document.getElementById("expense-list");
 const eventList = document.getElementById("event-list");
+const loanForm = document.getElementById("loan-form");
+const installmentForm = document.getElementById("installment-form");
+const loanList = document.getElementById("loan-list");
+const installmentList = document.getElementById("installment-list");
+const debtsTabs = document.getElementById("debts-tabs");
 const currencyPanel = document.getElementById("currency-panel");
 
 // Find which page the user wants, from the web address (like #income).
@@ -146,6 +154,13 @@ function render(state) {
   const events = [...state.events].sort((a, b) => a.date.localeCompare(b.date));
   renderItemList(expenseList, expenses, (id) => removeWithConfirm("expenses", id), "expense");
   renderItemList(eventList, events, (id) => removeWithConfirm("events", id), "event");
+  renderItemList(loanList, state.loans, (id) => removeWithConfirm("loans", id), "loan");
+  renderItemList(
+    installmentList,
+    state.installments,
+    (id) => removeWithConfirm("installments", id),
+    "installment"
+  );
 
   renderTransactionsTable(buildTableRows(state), state.settings.baseCurrency, removeWithConfirm);
 
@@ -153,6 +168,8 @@ function render(state) {
   setFormCurrency(obligationForm, state.settings.baseCurrency);
   setFormCurrency(expenseForm, state.settings.baseCurrency);
   setFormCurrency(eventForm, state.settings.baseCurrency);
+  setFormCurrency(loanForm, state.settings.baseCurrency);
+  setFormCurrency(installmentForm, state.settings.baseCurrency);
 }
 
 // ---------- Start the app ----------
@@ -165,6 +182,9 @@ function startApp() {
   renderEntryForm(obligationForm, "obligation", state.settings.baseCurrency, addObligation);
   renderEntryForm(expenseForm, "expense", state.settings.baseCurrency, addExpense);
   renderEntryForm(eventForm, "event", state.settings.baseCurrency, addEvent);
+  renderEntryForm(loanForm, "loan", state.settings.baseCurrency, addLoan);
+  renderEntryForm(installmentForm, "installment", state.settings.baseCurrency, addInstallment);
+  setupTabs(debtsTabs);
   renderSettingsForm(currencyPanel, state.settings, saveSettings);
 
   // Redraw the numbers and lists when the data changes.

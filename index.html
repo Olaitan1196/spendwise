@@ -21,6 +21,7 @@
       <a href="#dashboard" data-route="dashboard">Dashboard</a>
       <a href="#income" data-route="income">Income</a>
       <a href="#obligations" data-route="obligations">Obligations</a>
+      <a href="#debts" data-route="debts">Debts</a>
       <a href="#currency" data-route="currency">Currency</a>
       <a href="#calendar" data-route="calendar">Calendar</a>
     </nav>
@@ -87,6 +88,27 @@
       <h2 class="page-subhead">Expenses</h2>
       <form id="expense-form" novalidate></form>
       <ul id="expense-list" class="item-list"></ul>
+    </section>
+
+    <section id="view-debts" class="view" data-view="debts" aria-labelledby="h-debts" hidden>
+      <h1 id="h-debts">Debts</h1>
+
+      <div id="debts-tabs">
+        <div class="tabs" role="tablist" aria-label="Debts">
+          <button type="button" class="tab-btn" role="tab" data-tab="loans">Loans</button>
+          <button type="button" class="tab-btn" role="tab" data-tab="installments">Installments</button>
+        </div>
+
+        <div role="tabpanel" data-tab-panel="loans">
+          <form id="loan-form" novalidate></form>
+          <ul id="loan-list" class="item-list"></ul>
+        </div>
+
+        <div role="tabpanel" data-tab-panel="installments" hidden>
+          <form id="installment-form" novalidate></form>
+          <ul id="installment-list" class="item-list"></ul>
+        </div>
+      </div>
     </section>
 
     <section id="view-currency" class="view" data-view="currency" aria-labelledby="h-currency" hidden>

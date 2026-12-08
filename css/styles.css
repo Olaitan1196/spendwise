@@ -166,3 +166,17 @@ input:focus, select:focus, .btn:focus-visible { outline: 2px solid var(--teal-li
 [aria-invalid="true"] {
   border-color: #DC2626;
 }
+
+.tabs { display: flex; gap: var(--space-2); margin-bottom: var(--space-4); }
+.tab-btn {
+  background: var(--card);
+  color: var(--teal);
+  border: 1px solid var(--teal);
+  border-radius: 6px;
+  padding: var(--space-2) var(--space-4);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.tab-btn.active { background: var(--teal); color: #fff; }
+.tab-btn:focus-visible { outline: 2px solid var(--teal-light); outline-offset: 1px; }
