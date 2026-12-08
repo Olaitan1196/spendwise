@@ -457,6 +457,7 @@ export function renderMetrics(summary) {
 
   document.getElementById("metric-inflow").textContent = money(summary.inflow);
   document.getElementById("metric-liabilities").textContent = money(summary.liabilities);
+  document.getElementById("metric-spent").textContent = money(summary.spent);
 
   const daily = document.getElementById("metric-daily");
   daily.textContent = money(summary.daily);
