@@ -113,6 +113,63 @@ function sumItems(items, from, to, baseCurrency, rates, skipped) {
   return total;
 }
 
+// Add up the loan payments that fall inside the window.
+// Payments from the "paid as of" date on are counted off the amount left,
+// and the loan stops when the amount left reaches zero.
+function sumLoans(loans, from, to, baseCurrency, rates, skipped) {
+  let total = 0;
+  for (const loan of loans) {
+    let left = loan.totalOwed - loan.amountPaid;
+    if (left <= 0) continue;
+
+    const since = loan.paidAsOf ? parseDate(loan.paidAsOf) : from;
+    let inWindow = 0;
+
+    for (const date of getOccurrences(loan, since, to)) {
+      if (left <= 0) break;
+      const payment = Math.min(loan.amount, left);
+      left = roundMoney(left - payment);
+      if (date >= from) inWindow += payment;
+    }
+
+    if (inWindow === 0) continue;
+
+    const rate = getRate(loan.currency, baseCurrency, rates);
+    if (rate === null) {
+      skipped.push({ id: loan.id, name: loan.name, currency: loan.currency });
+      continue;
+    }
+    total += inWindow * rate;
+  }
+  return total;
+}
+
+// Add up the events that fall inside the window.
+function sumEvents(events, from, to, baseCurrency, rates, skipped) {
+  let total = 0;
+  for (const event of events) {
+    const date = parseDate(event.date);
+    if (date < from || date > to) continue;
+
+    const rate = getRate(event.currency, baseCurrency, rates);
+    if (rate === null) {
+      skipped.push({ id: event.id, name: event.name, currency: event.currency });
+      continue;
+    }
+    total += event.amount * rate;
+  }
+  return total;
+}
+
+// How much to set aside each week for an event, in the event's own money.
+// Weeks are counted up to the event date. There is always at least 1 week.
+export function getWeeklySaving(event, now = new Date()) {
+  const days = Math.round((parseDate(event.date) - startOfDay(now)) / MS_PER_DAY);
+  if (days < 0) return 0;
+  const weeks = Math.max(1, Math.ceil(days / 7));
+  return roundMoney(event.amount / weeks);
+}
+
 // Add up the expenses made since the balance date, up to today.
 function sumExpenses(expenses, balanceDate, today, baseCurrency, rates, skipped) {
   const since = balanceDate ? parseDate(balanceDate) : today;
@@ -143,7 +200,10 @@ export function calculateSafeSpending(state, options = {}) {
 
   const balance = Number(state.settings.currentBalance) || 0;
   const inflow = sumItems(state.incomes, today, lastDay, baseCurrency, rates, skipped);
-  const liabilities = sumItems(state.obligations, today, lastDay, baseCurrency, rates, skipped);
+  const bills = sumItems(state.obligations, today, lastDay, baseCurrency, rates, skipped);
+  const eventCosts = sumEvents(state.events || [], today, lastDay, baseCurrency, rates, skipped);
+  const loanCosts = sumLoans(state.loans || [], today, lastDay, baseCurrency, rates, skipped);
+  const liabilities = bills + eventCosts + loanCosts;
   const spent = sumExpenses(
     state.expenses || [],
     state.settings.balanceDate,
