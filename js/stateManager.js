@@ -3,7 +3,8 @@
 
 const STORAGE_KEY = "spendwise_user_ledger_v1";
 const FREQUENCIES = ["once", "daily", "weekly", "monthly", "yearly"];
-const LIST_NAMES = ["incomes", "obligations", "expenses"];
+const LIST_NAMES = ["incomes", "obligations", "expenses", "events", "loans"];
+const LOAN_FREQUENCIES = ["weekly", "monthly"];
 export const EXPENSE_CATEGORIES = ["food", "transport", "shopping", "health", "fun", "other"];
 
 // Today as "YYYY-MM-DD", in the user's time zone.
@@ -21,6 +22,8 @@ function createDefaultState() {
     incomes: [],
     obligations: [],
     expenses: [],
+    events: [],
+    loans: [],
   };
 }
 
@@ -36,6 +39,8 @@ function loadState() {
       incomes: Array.isArray(saved.incomes) ? saved.incomes : [],
       obligations: Array.isArray(saved.obligations) ? saved.obligations : [],
       expenses: Array.isArray(saved.expenses) ? saved.expenses : [],
+      events: Array.isArray(saved.events) ? saved.events : [],
+      loans: Array.isArray(saved.loans) ? saved.loans : [],
     };
   } catch (error) {
     console.error("Could not read saved data:", error);
@@ -124,6 +129,65 @@ function buildExpense(data) {
   };
 }
 
+// Check an event. Return an error message, or null if it is fine.
+function validateEvent(data) {
+  if (!data.name || !String(data.name).trim()) return "Please enter a name.";
+  const amount = Number(data.amount);
+  if (!Number.isFinite(amount) || amount <= 0) return "Amount must be more than 0.";
+  if (!/^[A-Za-z]{3}$/.test(data.currency || "")) return "Currency must be a 3 letter code, like USD.";
+  if (!data.date || Number.isNaN(new Date(data.date).getTime())) return "Please pick a date.";
+  return null;
+}
+
+// Turn the form data into a clean saved event.
+function buildEvent(data) {
+  return {
+    id: makeId(),
+    name: String(data.name).trim(),
+    amount: Number(data.amount),
+    currency: data.currency.toUpperCase(),
+    date: data.date,
+  };
+}
+
+// Check a loan. Return an error message, or null if it is fine.
+function validateLoan(data) {
+  if (!data.name || !String(data.name).trim()) return "Please enter a name.";
+  const amount = Number(data.amount);
+  if (!Number.isFinite(amount) || amount <= 0) return "Payment amount must be more than 0.";
+  if (!/^[A-Za-z]{3}$/.test(data.currency || "")) return "Currency must be a 3 letter code, like USD.";
+  if (!LOAN_FREQUENCIES.includes(data.frequency)) return "Please pick weekly or monthly.";
+  if (!data.startDate || Number.isNaN(new Date(data.startDate).getTime())) {
+    return "Please pick the first payment date.";
+  }
+  if (data.endDate && new Date(data.endDate) < new Date(data.startDate)) {
+    return "The last payment date cannot be before the first payment date.";
+  }
+  const totalOwed = Number(data.totalOwed);
+  if (!Number.isFinite(totalOwed) || totalOwed <= 0) return "Total owed must be more than 0.";
+  const amountPaid = Number(data.amountPaid || 0);
+  if (!Number.isFinite(amountPaid) || amountPaid < 0) return "Amount paid cannot be less than 0.";
+  if (amountPaid > totalOwed) return "Amount paid cannot be more than the total owed.";
+  return null;
+}
+
+// Turn the form data into a clean saved loan.
+// paidAsOf is the date the "already paid" number was typed.
+function buildLoan(data) {
+  return {
+    id: makeId(),
+    name: String(data.name).trim(),
+    amount: Number(data.amount),
+    currency: data.currency.toUpperCase(),
+    frequency: data.frequency,
+    startDate: data.startDate,
+    endDate: data.endDate || null,
+    totalOwed: Number(data.totalOwed),
+    amountPaid: Number(data.amountPaid || 0),
+    paidAsOf: todayText(),
+  };
+}
+
 // ---------- Public functions ----------
 
 // Get a copy of the data. Changing the copy will not change the real data.
@@ -185,14 +249,36 @@ export function addExpense(data) {
   return { ok: true };
 }
 
-// listName is "incomes", "obligations" or "expenses".
+export function addEvent(data) {
+  const error = validateEvent(data);
+  if (error) return { ok: false, error };
+  state.events.push(buildEvent(data));
+  commit();
+  return { ok: true };
+}
+
+export function addLoan(data) {
+  const error = validateLoan(data);
+  if (error) return { ok: false, error };
+  state.loans.push(buildLoan(data));
+  commit();
+  return { ok: true };
+}
+
+// listName is "incomes", "obligations", "expenses", "events" or "loans".
 export function updateItem(listName, id, changes) {
   if (!LIST_NAMES.includes(listName)) return { ok: false, error: "Unknown list." };
   const index = state[listName].findIndex((item) => item.id === id);
   if (index === -1) return { ok: false, error: "Item not found." };
   const merged = { ...state[listName][index], ...changes };
-  const error = listName === "expenses" ? validateExpense(merged) : validateItem(merged);
+  const validators = { expenses: validateExpense, events: validateEvent, loans: validateLoan };
+  const error = (validators[listName] || validateItem)(merged);
   if (error) return { ok: false, error };
+  if (listName === "loans") {
+    merged.totalOwed = Number(merged.totalOwed);
+    merged.amountPaid = Number(merged.amountPaid || 0);
+    if (merged.amountPaid !== state.loans[index].amountPaid) merged.paidAsOf = todayText();
+  }
   state[listName][index] = { ...merged, id, amount: Number(merged.amount), currency: merged.currency.toUpperCase() };
   commit();
   return { ok: true };
