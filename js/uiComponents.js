@@ -11,6 +11,7 @@ const CATEGORIES = {
 
 const FREQUENCY_LABELS = {
   once: "One time",
+  daily: "Every day",
   weekly: "Every week",
   monthly: "Every month",
   yearly: "Every year",
