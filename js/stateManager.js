@@ -81,16 +81,25 @@ function makeId() {
   return String(Date.now()) + Math.random().toString(16).slice(2);
 }
 
-// Check the item. Return an error message, or null if it is fine.
+// Make a problem. "field" is the name of the box that is wrong.
+function fail(field, error) {
+  return { field, error };
+}
+
+// Check the item. Return { field, error }, or null if it is fine.
 function validateItem(data) {
-  if (!data.name || !String(data.name).trim()) return "Please enter a name.";
+  if (!data.name || !String(data.name).trim()) return fail("name", "Please enter a name.");
   const amount = Number(data.amount);
-  if (!Number.isFinite(amount) || amount <= 0) return "Amount must be more than 0.";
-  if (!/^[A-Za-z]{3}$/.test(data.currency || "")) return "Currency must be a 3 letter code, like USD.";
-  if (!FREQUENCIES.includes(data.frequency)) return "Please pick how often it happens.";
-  if (!data.startDate || Number.isNaN(new Date(data.startDate).getTime())) return "Please pick a start date.";
+  if (!Number.isFinite(amount) || amount <= 0) return fail("amount", "Amount must be more than 0.");
+  if (!/^[A-Za-z]{3}$/.test(data.currency || "")) {
+    return fail("currency", "Currency must be a 3 letter code, like USD.");
+  }
+  if (!FREQUENCIES.includes(data.frequency)) return fail("frequency", "Please pick how often it happens.");
+  if (!data.startDate || Number.isNaN(new Date(data.startDate).getTime())) {
+    return fail("startDate", "Please pick a start date.");
+  }
   if (data.endDate && new Date(data.endDate) < new Date(data.startDate)) {
-    return "The end date cannot be before the start date.";
+    return fail("endDate", "The end date cannot be before the start date.");
   }
   return null;
 }
@@ -109,14 +118,16 @@ function buildItem(data) {
   };
 }
 
-// Check an expense. Return an error message, or null if it is fine.
+// Check an expense. Return { field, error }, or null if it is fine.
 function validateExpense(data) {
-  if (!data.name || !String(data.name).trim()) return "Please enter a name.";
+  if (!data.name || !String(data.name).trim()) return fail("name", "Please enter a name.");
   const amount = Number(data.amount);
-  if (!Number.isFinite(amount) || amount <= 0) return "Amount must be more than 0.";
-  if (!/^[A-Za-z]{3}$/.test(data.currency || "")) return "Currency must be a 3 letter code, like USD.";
-  if (!data.date || Number.isNaN(new Date(data.date).getTime())) return "Please pick a date.";
-  if (!EXPENSE_CATEGORIES.includes(data.category)) return "Please pick a category.";
+  if (!Number.isFinite(amount) || amount <= 0) return fail("amount", "Amount must be more than 0.");
+  if (!/^[A-Za-z]{3}$/.test(data.currency || "")) {
+    return fail("currency", "Currency must be a 3 letter code, like USD.");
+  }
+  if (!data.date || Number.isNaN(new Date(data.date).getTime())) return fail("date", "Please pick a date.");
+  if (!EXPENSE_CATEGORIES.includes(data.category)) return fail("category", "Please pick a category.");
   return null;
 }
 
@@ -132,13 +143,15 @@ function buildExpense(data) {
   };
 }
 
-// Check an event. Return an error message, or null if it is fine.
+// Check an event. Return { field, error }, or null if it is fine.
 function validateEvent(data) {
-  if (!data.name || !String(data.name).trim()) return "Please enter a name.";
+  if (!data.name || !String(data.name).trim()) return fail("name", "Please enter a name.");
   const amount = Number(data.amount);
-  if (!Number.isFinite(amount) || amount <= 0) return "Amount must be more than 0.";
-  if (!/^[A-Za-z]{3}$/.test(data.currency || "")) return "Currency must be a 3 letter code, like USD.";
-  if (!data.date || Number.isNaN(new Date(data.date).getTime())) return "Please pick a date.";
+  if (!Number.isFinite(amount) || amount <= 0) return fail("amount", "Amount must be more than 0.");
+  if (!/^[A-Za-z]{3}$/.test(data.currency || "")) {
+    return fail("currency", "Currency must be a 3 letter code, like USD.");
+  }
+  if (!data.date || Number.isNaN(new Date(data.date).getTime())) return fail("date", "Please pick a date.");
   return null;
 }
 
@@ -153,24 +166,36 @@ function buildEvent(data) {
   };
 }
 
-// Check a loan. Return an error message, or null if it is fine.
+// Check a loan. Return { field, error }, or null if it is fine.
 function validateLoan(data) {
-  if (!data.name || !String(data.name).trim()) return "Please enter a name.";
+  if (!data.name || !String(data.name).trim()) return fail("name", "Please enter a name.");
   const amount = Number(data.amount);
-  if (!Number.isFinite(amount) || amount <= 0) return "Payment amount must be more than 0.";
-  if (!/^[A-Za-z]{3}$/.test(data.currency || "")) return "Currency must be a 3 letter code, like USD.";
-  if (!LOAN_FREQUENCIES.includes(data.frequency)) return "Please pick weekly or monthly.";
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return fail("amount", "Payment amount must be more than 0.");
+  }
+  if (!/^[A-Za-z]{3}$/.test(data.currency || "")) {
+    return fail("currency", "Currency must be a 3 letter code, like USD.");
+  }
+  if (!LOAN_FREQUENCIES.includes(data.frequency)) {
+    return fail("frequency", "Please pick weekly or monthly.");
+  }
   if (!data.startDate || Number.isNaN(new Date(data.startDate).getTime())) {
-    return "Please pick the first payment date.";
+    return fail("startDate", "Please pick the first payment date.");
   }
   if (data.endDate && new Date(data.endDate) < new Date(data.startDate)) {
-    return "The last payment date cannot be before the first payment date.";
+    return fail("endDate", "The last payment date cannot be before the first payment date.");
   }
   const totalOwed = Number(data.totalOwed);
-  if (!Number.isFinite(totalOwed) || totalOwed <= 0) return "Total owed must be more than 0.";
+  if (!Number.isFinite(totalOwed) || totalOwed <= 0) {
+    return fail("totalOwed", "Total owed must be more than 0.");
+  }
   const amountPaid = Number(data.amountPaid || 0);
-  if (!Number.isFinite(amountPaid) || amountPaid < 0) return "Amount paid cannot be less than 0.";
-  if (amountPaid > totalOwed) return "Amount paid cannot be more than the total owed.";
+  if (!Number.isFinite(amountPaid) || amountPaid < 0) {
+    return fail("amountPaid", "Amount paid cannot be less than 0.");
+  }
+  if (amountPaid > totalOwed) {
+    return fail("amountPaid", "Amount paid cannot be more than the total owed.");
+  }
   return null;
 }
 
@@ -191,25 +216,33 @@ function buildLoan(data) {
   };
 }
 
-// Check an installment plan. Return an error message, or null if it is fine.
+// Check an installment plan. Return { field, error }, or null if it is fine.
 function validateInstallment(data) {
-  if (!data.name || !String(data.name).trim()) return "Please enter a name.";
+  if (!data.name || !String(data.name).trim()) return fail("name", "Please enter a name.");
   const amount = Number(data.amount);
-  if (!Number.isFinite(amount) || amount <= 0) return "Payment amount must be more than 0.";
-  if (!/^[A-Za-z]{3}$/.test(data.currency || "")) return "Currency must be a 3 letter code, like USD.";
-  if (!INSTALLMENT_FREQUENCIES.includes(data.frequency)) return "Please pick weekly or monthly.";
+  if (!Number.isFinite(amount) || amount <= 0) {
+    return fail("amount", "Payment amount must be more than 0.");
+  }
+  if (!/^[A-Za-z]{3}$/.test(data.currency || "")) {
+    return fail("currency", "Currency must be a 3 letter code, like USD.");
+  }
+  if (!INSTALLMENT_FREQUENCIES.includes(data.frequency)) {
+    return fail("frequency", "Please pick weekly or monthly.");
+  }
   if (!data.startDate || Number.isNaN(new Date(data.startDate).getTime())) {
-    return "Please pick the first payment date.";
+    return fail("startDate", "Please pick the first payment date.");
   }
   const totalPayments = Number(data.totalPayments);
   if (!Number.isInteger(totalPayments) || totalPayments < 1) {
-    return "Number of payments must be a whole number, 1 or more.";
+    return fail("totalPayments", "Number of payments must be a whole number, 1 or more.");
   }
   const paymentsDone = Number(data.paymentsDone || 0);
   if (!Number.isInteger(paymentsDone) || paymentsDone < 0) {
-    return "Payments done must be a whole number, 0 or more.";
+    return fail("paymentsDone", "Payments done must be a whole number, 0 or more.");
   }
-  if (paymentsDone > totalPayments) return "Payments done cannot be more than the number of payments.";
+  if (paymentsDone > totalPayments) {
+    return fail("paymentsDone", "Payments done cannot be more than the number of payments.");
+  }
   return null;
 }
 
@@ -267,48 +300,48 @@ export function setCurrentBalance(amount) {
 }
 
 export function addIncome(data) {
-  const error = validateItem(data);
-  if (error) return { ok: false, error };
+  const found = validateItem(data);
+  if (found) return { ok: false, ...found };
   state.incomes.push(buildItem({ ...data, category: data.category || "income" }));
   commit();
   return { ok: true };
 }
 
 export function addObligation(data) {
-  const error = validateItem(data);
-  if (error) return { ok: false, error };
+  const found = validateItem(data);
+  if (found) return { ok: false, ...found };
   state.obligations.push(buildItem(data));
   commit();
   return { ok: true };
 }
 
 export function addExpense(data) {
-  const error = validateExpense(data);
-  if (error) return { ok: false, error };
+  const found = validateExpense(data);
+  if (found) return { ok: false, ...found };
   state.expenses.push(buildExpense(data));
   commit();
   return { ok: true };
 }
 
 export function addEvent(data) {
-  const error = validateEvent(data);
-  if (error) return { ok: false, error };
+  const found = validateEvent(data);
+  if (found) return { ok: false, ...found };
   state.events.push(buildEvent(data));
   commit();
   return { ok: true };
 }
 
 export function addLoan(data) {
-  const error = validateLoan(data);
-  if (error) return { ok: false, error };
+  const found = validateLoan(data);
+  if (found) return { ok: false, ...found };
   state.loans.push(buildLoan(data));
   commit();
   return { ok: true };
 }
 
 export function addInstallment(data) {
-  const error = validateInstallment(data);
-  if (error) return { ok: false, error };
+  const found = validateInstallment(data);
+  if (found) return { ok: false, ...found };
   state.installments.push(buildInstallment(data));
   commit();
   return { ok: true };
@@ -326,8 +359,8 @@ export function updateItem(listName, id, changes) {
     loans: validateLoan,
     installments: validateInstallment,
   };
-  const error = (validators[listName] || validateItem)(merged);
-  if (error) return { ok: false, error };
+  const found = (validators[listName] || validateItem)(merged);
+  if (found) return { ok: false, ...found };
   if (listName === "loans") {
     merged.totalOwed = Number(merged.totalOwed);
     merged.amountPaid = Number(merged.amountPaid || 0);
