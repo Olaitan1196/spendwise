@@ -48,6 +48,15 @@ export function getOccurrences(item, from, to) {
     return dates;
   }
 
+  if (item.frequency === "daily") {
+    // If the rule started before "from", jump to the first day inside the window.
+    const skip = start < from ? Math.round((from - start) / MS_PER_DAY) : 0;
+    for (let date = addDays(start, skip); date <= last; date = addDays(date, 1)) {
+      dates.push(date);
+    }
+    return dates;
+  }
+
   if (item.frequency === "weekly") {
     let weeks = 0;
     if (start < from) {

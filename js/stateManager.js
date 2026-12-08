@@ -2,7 +2,7 @@
 // This file keeps the app's data, saves it, and tells the screen when it changes.
 
 const STORAGE_KEY = "spendwise_user_ledger_v1";
-const FREQUENCIES = ["once", "weekly", "monthly", "yearly"];
+const FREQUENCIES = ["once", "daily", "weekly", "monthly", "yearly"];
 const LIST_NAMES = ["incomes", "obligations"];
 
 // The data when the app is brand new.
