@@ -2,6 +2,8 @@
 // Draws things on the screen. It does not save data and it does not do maths.
 // main.js gives it the data and the functions to call.
 
+import { EXPENSE_CATEGORIES } from "./stateManager.js";
+
 // ---------- Small helper pieces (at the top) ----------
 
 const CATEGORIES = {
@@ -70,74 +72,210 @@ function makeRemoveButton(name, onClick) {
   return button;
 }
 
-function categoryOptions(kind) {
-  return CATEGORIES[kind]
-    .map((value) => `<option value="${value}">${capitalize(value)}</option>`)
-    .join("");
+const ALL_FREQUENCIES = Object.keys(FREQUENCY_LABELS);
+const WEEKLY_OR_MONTHLY = ["weekly", "monthly"];
+
+// ----- The boxes of each form (small pieces first) -----
+
+const nameField = { name: "name", label: "Name", type: "text", maxlength: 60, clear: true };
+const currencyField = { name: "currency", label: "Currency", type: "text", maxlength: 3 };
+
+function amountField(label) {
+  return { name: "amount", label, type: "number", min: "0.01", step: "0.01", clear: true };
 }
 
-function frequencyOptions() {
-  return Object.entries(FREQUENCY_LABELS)
-    .map(([value, label]) => `<option value="${value}">${label}</option>`)
-    .join("");
+function dateField(name, label, options = {}) {
+  return { name, label, type: "date", today: !options.optional, optional: options.optional, clear: options.optional };
+}
+
+function wholeNumberField(name, label, min, optional) {
+  return { name, label, type: "number", min, step: "1", optional, clear: true };
+}
+
+function moneyField(name, label, optional) {
+  return { name, label, type: "number", min: "0", step: "0.01", optional, clear: true };
+}
+
+function selectField(name, label, values, labelFor) {
+  return { name, label, type: "select", options: values.map((value) => [value, labelFor(value)]) };
+}
+
+function frequencyField(values) {
+  return selectField("frequency", "How often", values, (value) => FREQUENCY_LABELS[value]);
+}
+
+function categoryField(label, values) {
+  return selectField("category", label, values, capitalize);
+}
+
+// The boxes in each form, in order.
+const FORM_FIELDS = {
+  income: [
+    nameField,
+    amountField("Amount"),
+    currencyField,
+    frequencyField(ALL_FREQUENCIES),
+    dateField("startDate", "Start date"),
+    dateField("endDate", "End date", { optional: true }),
+    categoryField("Type", CATEGORIES.income),
+  ],
+  obligation: [
+    nameField,
+    amountField("Amount"),
+    currencyField,
+    frequencyField(ALL_FREQUENCIES),
+    dateField("startDate", "Start date"),
+    dateField("endDate", "End date", { optional: true }),
+    categoryField("Type", CATEGORIES.obligation),
+  ],
+  expense: [
+    nameField,
+    amountField("Amount"),
+    currencyField,
+    dateField("date", "Date"),
+    categoryField("Category", EXPENSE_CATEGORIES),
+  ],
+  event: [nameField, amountField("Amount"), currencyField, dateField("date", "Date")],
+  loan: [
+    nameField,
+    amountField("Payment amount"),
+    currencyField,
+    frequencyField(WEEKLY_OR_MONTHLY),
+    dateField("startDate", "First payment date"),
+    dateField("endDate", "Last payment date", { optional: true }),
+    moneyField("totalOwed", "Total owed", false),
+    moneyField("amountPaid", "Already paid", true),
+  ],
+  installment: [
+    nameField,
+    amountField("Payment amount"),
+    currencyField,
+    frequencyField(WEEKLY_OR_MONTHLY),
+    dateField("startDate", "First payment date"),
+    wholeNumberField("totalPayments", "Number of payments", "1", false),
+    wholeNumberField("paymentsDone", "Payments already done", "0", true),
+  ],
+};
+
+const BUTTON_TEXT = {
+  income: "Add income",
+  obligation: "Add obligation",
+  expense: "Add expense",
+  event: "Add event",
+  loan: "Add loan",
+  installment: "Add installment",
+};
+
+// Draw one box with its label and its (empty) error spot.
+function fieldHtml(field, errorId) {
+  const labelText = field.optional ? `${field.label} (optional)` : field.label;
+  const required = field.optional ? "" : "required";
+  let control;
+
+  if (field.type === "select") {
+    const options = field.options
+      .map(([value, text]) => `<option value="${value}">${text}</option>`)
+      .join("");
+    control = `<select name="${field.name}" aria-describedby="${errorId}">${options}</select>`;
+  } else {
+    const extras = ["min", "step", "maxlength"]
+      .filter((key) => field[key] !== undefined)
+      .map((key) => `${key}="${field[key]}"`)
+      .join(" ");
+    const mode = field.type === "number" ? `inputmode="${field.step === "1" ? "numeric" : "decimal"}"` : "";
+    control = `<input name="${field.name}" type="${field.type}" ${extras} ${mode} ${required} aria-describedby="${errorId}" />`;
+  }
+
+  return `
+      <label>${labelText}
+        ${control}
+        <span class="field-error" id="${errorId}" hidden></span>
+      </label>`;
+}
+
+// Hide the error of one box.
+function clearBoxError(box) {
+  const label = box.closest("label");
+  const span = label && label.querySelector(".field-error");
+  if (span) {
+    span.hidden = true;
+    span.textContent = "";
+  }
+  box.removeAttribute("aria-invalid");
+}
+
+// Hide every error in a form.
+function clearErrors(form) {
+  form.querySelectorAll("[name]").forEach(clearBoxError);
+  const general = form.querySelector(".form-error");
+  if (general) general.hidden = true;
+}
+
+// Show the error next to the wrong box.
+// If we cannot find the box, show it in the one spot at the bottom.
+function showError(form, result) {
+  const box = result.field ? form.elements.namedItem(result.field) : null;
+  const label = box && box.closest ? box.closest("label") : null;
+
+  if (label) {
+    const span = label.querySelector(".field-error");
+    span.textContent = result.error;
+    span.hidden = false;
+    box.setAttribute("aria-invalid", "true");
+    box.focus();
+    return;
+  }
+
+  const general = form.querySelector(".form-error");
+  general.textContent = result.error;
+  general.hidden = false;
 }
 
 // ---------- Forms ----------
 
-// Draw the form to add an income or an obligation.
-// kind: "income" or "obligation"
-// onSubmit(data) must give back { ok: true } or { ok: false, error: "..." }
+// Draw a form to add one thing.
+// kind: "income", "obligation", "expense", "event", "loan" or "installment"
+// onSubmit(data) must give back { ok: true } or { ok: false, field, error }
+// "field" is the name of the wrong box, so the error shows next to it.
 // Call this only ONE time for each form.
 export function renderEntryForm(form, kind, defaultCurrency, onSubmit) {
-  const buttonText = kind === "income" ? "Add income" : "Add obligation";
+  const fields = FORM_FIELDS[kind];
+  const idPrefix = form.id || `${kind}-form`;
 
+  form.noValidate = true;
   form.innerHTML = `
     <div class="form-grid">
-      <label>Name
-        <input name="name" type="text" required maxlength="60" />
-      </label>
-      <label>Amount
-        <input name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" required />
-      </label>
-      <label>Currency
-        <input name="currency" type="text" maxlength="3" required />
-      </label>
-      <label>How often
-        <select name="frequency">${frequencyOptions()}</select>
-      </label>
-      <label>Start date
-        <input name="startDate" type="date" required />
-      </label>
-      <label>End date (optional)
-        <input name="endDate" type="date" />
-      </label>
-      <label>Type
-        <select name="category">${categoryOptions(kind)}</select>
-      </label>
+      ${fields.map((field) => fieldHtml(field, `${idPrefix}-${field.name}-error`)).join("")}
     </div>
-    <button type="submit" class="btn">${buttonText}</button>
+    <button type="submit" class="btn">${BUTTON_TEXT[kind]}</button>
     <p class="form-error" role="alert" hidden></p>
   `;
 
-  form.elements.startDate.value = todayText();
+  for (const field of fields) {
+    if (field.today) form.elements.namedItem(field.name).value = todayText();
+  }
   form.elements.currency.dataset.autofill = "";
   setFormCurrency(form, defaultCurrency);
 
+  // When the user types in a wrong box, hide its error.
+  form.addEventListener("input", (event) => {
+    if (event.target.name) clearBoxError(event.target);
+  });
+
   form.addEventListener("submit", (event) => {
     event.preventDefault();
-    const errorBox = form.querySelector(".form-error");
+    clearErrors(form);
     const result = onSubmit(Object.fromEntries(new FormData(form)));
 
-    if (result.ok) {
-      errorBox.hidden = true;
-      form.elements.name.value = "";
-      form.elements.amount.value = "";
-      form.elements.endDate.value = "";
-      form.elements.name.focus();
-    } else {
-      errorBox.textContent = result.error;
-      errorBox.hidden = false;
+    if (!result.ok) {
+      showError(form, result);
+      return;
     }
+
+    for (const field of fields) {
+      if (field.clear) form.elements.namedItem(field.name).value = "";
+    }
+    form.elements.namedItem(fields[0].name).focus();
   });
 }
 
