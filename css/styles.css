@@ -47,35 +47,35 @@ body {
   background: var(--teal);
   color: #fff;
 }
-.brand { display: flex; align-items: center; gap: 0.5rem; font-weight: 700; font-size: 1.25rem; }
+.brand { display: flex; align-items: center; gap: var(--space-2); font-weight: 700; font-size: var(--fs-md); }
 .main-nav { display: none; gap: var(--space-4); }
-.main-nav a { color: #fff; text-decoration: none; padding: 0.25rem 0.5rem; border-radius: 6px; }
+.main-nav a { color: #fff; text-decoration: none; padding: var(--space-1) var(--space-2); border-radius: 6px; }
 .main-nav a.active, .main-nav a:hover { background: var(--teal-light); }
 
 main { max-width: 1100px; margin: 0 auto; padding: var(--space-4) var(--space-4) 5rem; }
 
-.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; }
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--space-4); }
 .metric-card {
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 1rem;
+  padding: var(--space-4);
 }
-.metric-card h2 { margin: 0; font-size: 0.85rem; color: var(--muted); text-transform: uppercase; }
-.metric-card p { margin: 0.25rem 0 0; font-size: 1.75rem; font-weight: 700; }
+.metric-card h2 { margin: 0; font-size: var(--fs-sm); color: var(--muted); text-transform: uppercase; }
+.metric-card p { margin: var(--space-1) 0 0; font-size: var(--fs-lg); font-weight: 700; }
 .metric-card--primary { border-color: var(--teal); }
 .metric-card--primary p { color: var(--teal); }
 
-.badge { display: inline-block; padding: 0.25rem 0.75rem; border-radius: 999px; font-weight: 600; color: #fff; }
+.badge { display: inline-block; padding: var(--space-1) var(--space-3); border-radius: 999px; font-weight: 600; color: #fff; }
 .badge--ok { background: var(--teal-light); }
 .badge--warn { background: var(--gold); }
 .badge--danger { background: var(--red); }
 
-.alert-banner { background: #FEF3C7; border-left: 4px solid var(--gold); padding: 0.75rem 1rem; border-radius: 6px; margin-bottom: 1rem; }
+.alert-banner { background: #FEF3C7; border-left: 4px solid var(--gold); padding: var(--space-3) var(--space-4); border-radius: 6px; margin-bottom: var(--space-4); }
 
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; background: var(--card); }
-th, td { padding: 0.5rem 0.75rem; text-align: left; border-bottom: 1px solid var(--border); }
+th, td { padding: var(--space-2) var(--space-3); text-align: left; border-bottom: 1px solid var(--border); }
 
 .bottom-nav {
   display: flex;
@@ -100,12 +100,12 @@ th, td { padding: 0.5rem 0.75rem; text-align: left; border-bottom: 1px solid var
 .form-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 0.75rem;
-  margin-bottom: 0.75rem;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
 }
-label { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.9rem; font-weight: 600; }
+label { display: flex; flex-direction: column; gap: var(--space-1); font-size: 0.9rem; font-weight: 600; }
 input, select {
-  padding: 0.5rem;
+  padding: var(--space-2);
   border: 1px solid var(--border);
   border-radius: 6px;
   font: inherit;
@@ -118,13 +118,13 @@ input:focus, select:focus, .btn:focus-visible { outline: 2px solid var(--teal-li
   color: #fff;
   border: 0;
   border-radius: 6px;
-  padding: 0.5rem 1rem;
+  padding: var(--space-2) var(--space-4);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
 }
 .btn:hover { background: var(--teal-light); }
-.btn--small { padding: 0.25rem 0.6rem; font-size: 0.85rem; }
+.btn--small { padding: 0.25rem 0.6rem; font-size: var(--fs-sm); }
 .btn--danger { background: var(--red); }
 .btn--danger:hover { background: #B91C1C; }
 
@@ -132,17 +132,17 @@ input:focus, select:focus, .btn:focus-visible { outline: 2px solid var(--teal-li
 .form-message { color: var(--teal); }
 .settings-form { max-width: 520px; }
 
-#income-list, #obligation-list { list-style: none; padding: 0; margin: 1.5rem 0 0; }
+#income-list, #obligation-list { list-style: none; padding: 0; margin: var(--space-5) 0 0; }
 .item-row {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 1rem;
+  gap: var(--space-4);
   background: var(--card);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  padding: 0.75rem 1rem;
-  margin-bottom: 0.5rem;
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-2);
 }
 .item-details { margin: 0; color: var(--muted); font-size: 0.9rem; }
 .empty-state { color: var(--muted); }
