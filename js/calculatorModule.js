@@ -113,6 +113,24 @@ function sumItems(items, from, to, baseCurrency, rates, skipped) {
   return total;
 }
 
+// Add up the expenses made since the balance date, up to today.
+function sumExpenses(expenses, balanceDate, today, baseCurrency, rates, skipped) {
+  const since = balanceDate ? parseDate(balanceDate) : today;
+  let total = 0;
+  for (const expense of expenses) {
+    const date = parseDate(expense.date);
+    if (date < since || date > today) continue;
+
+    const rate = getRate(expense.currency, baseCurrency, rates);
+    if (rate === null) {
+      skipped.push({ id: expense.id, name: expense.name, currency: expense.currency });
+      continue;
+    }
+    total += expense.amount * rate;
+  }
+  return total;
+}
+
 // The main function. Give it the saved data. It gives back the numbers.
 // options.now   = a date to use as "today" (useful for testing)
 // options.rates = exchange rates (we will fill this in Week 6)
@@ -126,8 +144,16 @@ export function calculateSafeSpending(state, options = {}) {
   const balance = Number(state.settings.currentBalance) || 0;
   const inflow = sumItems(state.incomes, today, lastDay, baseCurrency, rates, skipped);
   const liabilities = sumItems(state.obligations, today, lastDay, baseCurrency, rates, skipped);
+  const spent = sumExpenses(
+    state.expenses || [],
+    state.settings.balanceDate,
+    today,
+    baseCurrency,
+    rates,
+    skipped
+  );
 
-  const available = balance + inflow - liabilities;
+  const available = balance + inflow - liabilities - spent;
   const daily = available / WINDOW_DAYS;
 
   return {
@@ -136,6 +162,7 @@ export function calculateSafeSpending(state, options = {}) {
     balance: roundMoney(balance),
     inflow: roundMoney(inflow),
     liabilities: roundMoney(liabilities),
+    spent: roundMoney(spent),
     available: roundMoney(available),
     daily: roundMoney(daily),
     weekly: roundMoney(daily * 7),
