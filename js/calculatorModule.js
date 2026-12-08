@@ -1,0 +1,136 @@
+// calculatorModule.js
+// Pure functions: they only do maths. They do not save or change anything.
+
+export const WINDOW_DAYS = 30;
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+// ---------- Date helpers ----------
+
+// Turn "2026-12-25" into a date at midnight, in the user's time zone.
+function parseDate(text) {
+  const [year, month, day] = String(text).slice(0, 10).split("-").map(Number);
+  return new Date(year, month - 1, day);
+}
+
+function startOfDay(date) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+function addDays(date, days) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
+}
+
+// Move a date forward by some months. If the day does not exist
+// (like the 31st in a short month), use the last day of that month.
+function addMonths(date, months) {
+  const first = new Date(date.getFullYear(), date.getMonth() + months, 1);
+  const daysInMonth = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  return new Date(first.getFullYear(), first.getMonth(), Math.min(date.getDate(), daysInMonth));
+}
+
+function roundMoney(number) {
+  return Math.round(number * 100) / 100;
+}
+
+// ---------- Turning a rule into dates ----------
+
+// Give back every date a rule happens on, from "from" to "to" (both included).
+export function getOccurrences(item, from, to) {
+  const start = parseDate(item.startDate);
+  const end = item.endDate ? parseDate(item.endDate) : null;
+  const last = end && end < to ? end : to;
+  const dates = [];
+
+  if (start > last) return dates;
+
+  if (item.frequency === "once") {
+    if (start >= from) dates.push(start);
+    return dates;
+  }
+
+  if (item.frequency === "weekly") {
+    let weeks = 0;
+    if (start < from) {
+      const days = Math.round((from - start) / MS_PER_DAY);
+      weeks = Math.ceil(days / 7);
+    }
+    for (let date = addDays(start, weeks * 7); date <= last; date = addDays(date, 7)) {
+      dates.push(date);
+    }
+    return dates;
+  }
+
+  // monthly or yearly
+  const step = item.frequency === "monthly" ? 1 : 12;
+  const monthsGap =
+    (from.getFullYear() - start.getFullYear()) * 12 + (from.getMonth() - start.getMonth());
+  let count = Math.max(0, Math.floor(monthsGap / step) - 1);
+
+  while (true) {
+    const date = addMonths(start, count * step);
+    if (date > last) break;
+    if (date >= from) dates.push(date);
+    count++;
+  }
+  return dates;
+}
+
+// ---------- Money maths ----------
+
+// "rates" tells us what 1 unit of another money is worth in the main money.
+// Example: { EUR: 1700 } means 1 EUR = 1700 in the main money.
+// Same currency = 1. No rate found = null.
+function getRate(currency, baseCurrency, rates) {
+  if (currency === baseCurrency) return 1;
+  const rate = rates[currency];
+  return Number.isFinite(rate) && rate > 0 ? rate : null;
+}
+
+// Add up all the money for a list of rules inside the window.
+function sumItems(items, from, to, baseCurrency, rates, skipped) {
+  let total = 0;
+  for (const item of items) {
+    const times = getOccurrences(item, from, to).length;
+    if (times === 0) continue;
+
+    const rate = getRate(item.currency, baseCurrency, rates);
+    if (rate === null) {
+      // We cannot change this money yet. Do not count it, but remember it.
+      skipped.push({ id: item.id, name: item.name, currency: item.currency });
+      continue;
+    }
+    total += item.amount * rate * times;
+  }
+  return total;
+}
+
+// The main function. Give it the saved data. It gives back the numbers.
+// options.now   = a date to use as "today" (useful for testing)
+// options.rates = exchange rates (we will fill this in Week 6)
+export function calculateSafeSpending(state, options = {}) {
+  const rates = options.rates || {};
+  const today = startOfDay(options.now || new Date());
+  const lastDay = addDays(today, WINDOW_DAYS - 1);
+  const baseCurrency = state.settings.baseCurrency;
+  const skipped = [];
+
+  const balance = Number(state.settings.currentBalance) || 0;
+  const inflow = sumItems(state.incomes, today, lastDay, baseCurrency, rates, skipped);
+  const liabilities = sumItems(state.obligations, today, lastDay, baseCurrency, rates, skipped);
+
+  const available = balance + inflow - liabilities;
+  const daily = available / WINDOW_DAYS;
+
+  return {
+    windowDays: WINDOW_DAYS,
+    baseCurrency,
+    balance: roundMoney(balance),
+    inflow: roundMoney(inflow),
+    liabilities: roundMoney(liabilities),
+    available: roundMoney(available),
+    daily: roundMoney(daily),
+    weekly: roundMoney(daily * 7),
+    shortfall: available < 0,
+    skipped,
+  };
+}
