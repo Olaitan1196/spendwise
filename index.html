@@ -76,13 +76,17 @@
     <section id="view-income" class="view" data-view="income" aria-labelledby="h-income" hidden>
       <h1 id="h-income">Income</h1>
       <form id="income-form" novalidate></form>
-      <ul id="income-list"></ul>
+      <ul id="income-list" class="item-list"></ul>
     </section>
 
     <section id="view-obligations" class="view" data-view="obligations" aria-labelledby="h-obligations" hidden>
       <h1 id="h-obligations">Obligations</h1>
       <form id="obligation-form" novalidate></form>
-      <ul id="obligation-list"></ul>
+      <ul id="obligation-list" class="item-list"></ul>
+
+      <h2 class="page-subhead">Expenses</h2>
+      <form id="expense-form" novalidate></form>
+      <ul id="expense-list" class="item-list"></ul>
     </section>
 
     <section id="view-currency" class="view" data-view="currency" aria-labelledby="h-currency" hidden>
@@ -92,6 +96,11 @@
 
     <section id="view-calendar" class="view" data-view="calendar" aria-labelledby="h-calendar" hidden>
       <h1 id="h-calendar">Calendar</h1>
+
+      <h2 class="page-subhead">Upcoming events</h2>
+      <form id="event-form" novalidate></form>
+      <ul id="event-list" class="item-list"></ul>
+
       <div id="holiday-panel"></div>
     </section>
   </main>

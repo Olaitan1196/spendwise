@@ -8,6 +8,8 @@ import {
   setCurrentBalance,
   addIncome,
   addObligation,
+  addExpense,
+  addEvent,
   removeItem,
 } from "./stateManager.js";
 import { calculateSafeSpending } from "./calculatorModule.js";
@@ -33,6 +35,10 @@ const incomeForm = document.getElementById("income-form");
 const obligationForm = document.getElementById("obligation-form");
 const incomeList = document.getElementById("income-list");
 const obligationList = document.getElementById("obligation-list");
+const expenseForm = document.getElementById("expense-form");
+const eventForm = document.getElementById("event-form");
+const expenseList = document.getElementById("expense-list");
+const eventList = document.getElementById("event-list");
 const currencyPanel = document.getElementById("currency-panel");
 
 // Find which page the user wants, from the web address (like #income).
@@ -135,10 +141,18 @@ function render(state) {
   renderItemList(obligationList, state.obligations, (id) =>
     removeWithConfirm("obligations", id)
   );
+  // Expenses: newest first. Events: the soonest first.
+  const expenses = [...state.expenses].sort((a, b) => b.date.localeCompare(a.date));
+  const events = [...state.events].sort((a, b) => a.date.localeCompare(b.date));
+  renderItemList(expenseList, expenses, (id) => removeWithConfirm("expenses", id), "expense");
+  renderItemList(eventList, events, (id) => removeWithConfirm("events", id), "event");
+
   renderTransactionsTable(buildTableRows(state), state.settings.baseCurrency, removeWithConfirm);
 
   setFormCurrency(incomeForm, state.settings.baseCurrency);
   setFormCurrency(obligationForm, state.settings.baseCurrency);
+  setFormCurrency(expenseForm, state.settings.baseCurrency);
+  setFormCurrency(eventForm, state.settings.baseCurrency);
 }
 
 // ---------- Start the app ----------
@@ -149,6 +163,8 @@ function startApp() {
   // Draw the forms one time. They stay on the page.
   renderEntryForm(incomeForm, "income", state.settings.baseCurrency, addIncome);
   renderEntryForm(obligationForm, "obligation", state.settings.baseCurrency, addObligation);
+  renderEntryForm(expenseForm, "expense", state.settings.baseCurrency, addExpense);
+  renderEntryForm(eventForm, "event", state.settings.baseCurrency, addEvent);
   renderSettingsForm(currencyPanel, state.settings, saveSettings);
 
   // Redraw the numbers and lists when the data changes.

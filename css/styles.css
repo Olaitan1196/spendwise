@@ -132,7 +132,8 @@ input:focus, select:focus, .btn:focus-visible { outline: 2px solid var(--teal-li
 .form-message { color: var(--teal); }
 .settings-form { max-width: 520px; }
 
-#income-list, #obligation-list { list-style: none; padding: 0; margin: var(--space-5) 0 0; }
+.item-list { list-style: none; padding: 0; margin: var(--space-5) 0 0; }
+.page-subhead { margin: var(--space-6) 0 var(--space-3); font-size: var(--fs-md); }
 .item-row {
   display: flex;
   justify-content: space-between;

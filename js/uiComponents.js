@@ -56,6 +56,26 @@ function todayText() {
   return `${now.getFullYear()}-${month}-${day}`;
 }
 
+// The small line under each name in a list. One way for each kind of list.
+const DETAIL_BUILDERS = {
+  recurring: (item) => {
+    const details = [
+      formatMoney(item.amount, item.currency),
+      FREQUENCY_LABELS[item.frequency],
+      `from ${formatDate(item.startDate)}`,
+    ];
+    if (item.endDate) details.push(`until ${formatDate(item.endDate)}`);
+    details.push(capitalize(item.category || "other"));
+    return details;
+  },
+  expense: (item) => [
+    formatMoney(item.amount, item.currency),
+    formatDate(item.date),
+    capitalize(item.category || "other"),
+  ],
+  event: (item) => [formatMoney(item.amount, item.currency), formatDate(item.date)],
+};
+
 // Make one element. We use textContent, so user words can never run as code.
 function makeElement(tag, text, className) {
   const element = document.createElement(tag);
@@ -327,8 +347,9 @@ export function renderSettingsForm(panel, settings, onSave) {
 
 // ---------- Lists and table ----------
 
-// Draw the list of incomes or obligations.
-export function renderItemList(listElement, items, onRemove) {
+// Draw a list of things.
+// kind: "recurring" (income and obligations, the default), "expense" or "event"
+export function renderItemList(listElement, items, onRemove, kind = "recurring") {
   listElement.replaceChildren();
 
   if (items.length === 0) {
@@ -340,13 +361,7 @@ export function renderItemList(listElement, items, onRemove) {
     const row = makeElement("li", undefined, "item-row");
     const info = makeElement("div");
 
-    const details = [
-      formatMoney(item.amount, item.currency),
-      FREQUENCY_LABELS[item.frequency],
-      `from ${formatDate(item.startDate)}`,
-    ];
-    if (item.endDate) details.push(`until ${formatDate(item.endDate)}`);
-    details.push(capitalize(item.category || "other"));
+    const details = (DETAIL_BUILDERS[kind] || DETAIL_BUILDERS.recurring)(item);
 
     info.append(makeElement("strong", item.name));
     info.append(makeElement("p", details.join(" · "), "item-details"));
