@@ -30,6 +30,7 @@ import {
   renderMetrics,
   renderAlertBanner,
   renderStatusBadge,
+  renderRatesPanel,
   setupTabs,
 } from "./uiComponents.js";
 
@@ -54,6 +55,7 @@ const loanList = document.getElementById("loan-list");
 const installmentList = document.getElementById("installment-list");
 const debtsTabs = document.getElementById("debts-tabs");
 const currencyPanel = document.getElementById("currency-panel");
+const ratesPanel = document.getElementById("rates-panel");
 
 // The latest exchange rates. They only fit the main currency they were made for.
 let ratesInfo = { base: null, rates: {}, details: {}, missing: [], fetchedAt: null, error: null };
@@ -89,7 +91,7 @@ function showRoute() {
 }
 
 // Make the warning lines for the top of the dashboard.
-function buildAlertMessages(summary) {
+function buildAlertMessages(summary, oldRates) {
   const messages = [];
 
   if (summary.shortfall) {
@@ -99,6 +101,11 @@ function buildAlertMessages(summary) {
   if (summary.skipped.length > 0) {
     const names = summary.skipped.map((item) => `${item.name} (${item.currency})`).join(", ");
     messages.push(`These use another currency, so they are not counted yet: ${names}.`);
+  }
+
+  if (oldRates.length > 0) {
+    const names = oldRates.map((rate) => `${rate.code} (${rate.ageDays} days)`).join(", ");
+    messages.push(`Some exchange rates are old: ${names}. Your numbers may be a little off.`);
   }
 
   return messages;
@@ -178,7 +185,22 @@ function render(state) {
 
   renderMetrics(summary);
   renderStatusBadge(getStatus(summary));
-  renderAlertBanner(buildAlertMessages(summary));
+  const codesInUse = getCurrenciesInUse(state);
+  const ratesReady = ratesInfo.base === state.settings.baseCurrency;
+  const oldRates = ratesReady
+    ? codesInUse
+        .filter((code) => ratesInfo.details[code] && ratesInfo.details[code].isOld)
+        .map((code) => ({ code, ageDays: ratesInfo.details[code].ageDays }))
+    : [];
+
+  renderAlertBanner(buildAlertMessages(summary, oldRates));
+  renderRatesPanel(
+    ratesPanel,
+    state.settings.baseCurrency,
+    codesInUse,
+    ratesReady ? ratesInfo : null,
+    () => refreshRates(true)
+  );
 
   renderItemList(incomeList, state.incomes, (id) => removeWithConfirm("incomes", id));
   renderItemList(obligationList, state.obligations, (id) =>

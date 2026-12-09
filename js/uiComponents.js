@@ -48,6 +48,11 @@ function formatDate(text) {
   });
 }
 
+// Show a rate the short way, like "1.085" or "0.0007216".
+function formatRate(rate) {
+  return new Intl.NumberFormat(undefined, { maximumSignificantDigits: 4 }).format(rate);
+}
+
 // Today as "YYYY-MM-DD", for the date box.
 function todayText() {
   const now = new Date();
@@ -372,6 +377,79 @@ export function renderSettingsForm(panel, settings, onSave) {
     message.classList.toggle("form-message--error", !result.ok);
     message.hidden = false;
   });
+}
+
+// ---------- Exchange rates box ----------
+
+// Draw the exchange rates box on the Currency page.
+// codes: the other currencies the user uses.
+// info: { details, missing, fetchedAt, error } from currencyService, or null while we wait.
+// onRefresh() asks for new rates.
+export function renderRatesPanel(panel, baseCurrency, codes, info, onRefresh) {
+  panel.replaceChildren(makeElement("h2", "Exchange rates", "page-subhead"));
+
+  if (codes.length === 0) {
+    panel.append(makeElement("p", "No other currencies in use yet.", "rates-meta"));
+  } else {
+    const list = makeElement("ul", undefined, "item-list");
+
+    for (const code of codes) {
+      const detail = info && info.details[code];
+      const isMissing = info && info.missing.includes(code);
+      const box = makeElement("div");
+      box.append(makeElement("strong", code));
+
+      if (detail) {
+        box.append(
+          makeElement(
+            "p",
+            `1 ${code} = ${formatRate(detail.rate)} ${baseCurrency} · ${formatDate(detail.date)}`,
+            "item-details"
+          )
+        );
+        if (detail.isOld) {
+          box.append(
+            makeElement("p", `Warning: this rate is ${detail.ageDays} days old.`, "rate-warning")
+          );
+        }
+      } else if (isMissing) {
+        box.append(
+          makeElement("p", "No rate yet. Items in this currency are not counted.", "rate-warning")
+        );
+      } else {
+        box.append(makeElement("p", "Getting the rate...", "item-details"));
+      }
+
+      const row = makeElement("li", undefined, "item-row");
+      row.append(box);
+      list.append(row);
+    }
+    panel.append(list);
+
+    const updated = info && info.fetchedAt ? new Date(info.fetchedAt).toLocaleString() : "Never";
+    panel.append(makeElement("p", `Last updated: ${updated}`, "rates-meta"));
+
+    if (info && info.error) {
+      panel.append(makeElement("p", `We could not get new rates. ${info.error}`, "rate-warning"));
+    }
+
+    const button = makeElement("button", "Refresh rates", "btn");
+    button.type = "button";
+    button.addEventListener("click", () => {
+      button.disabled = true;
+      button.textContent = "Refreshing...";
+      onRefresh();
+    });
+    panel.append(button);
+  }
+
+  const credit = makeElement("p", "Exchange rates: ", "rates-meta");
+  const link = makeElement("a", "Frankfurter");
+  link.href = "https://frankfurter.dev";
+  link.target = "_blank";
+  link.rel = "noopener";
+  credit.append(link);
+  panel.append(credit);
 }
 
 // ---------- Tabs ----------
