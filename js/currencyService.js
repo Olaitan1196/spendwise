@@ -53,7 +53,11 @@ async function requestRates(base, codes, fetchImpl) {
       .map(encodeURIComponent)
       .join(",")}`;
     const response = await fetchImpl(url, { signal: controller.signal });
-    if (!response.ok) throw new Error(`The rates server said ${response.status}.`);
+    if (!response.ok) {
+      const problem = new Error(`The rates server said ${response.status}.`);
+      problem.status = response.status;
+      throw problem;
+    }
 
     const rows = await response.json();
     if (!Array.isArray(rows)) throw new Error("The rates came back in a shape we do not know.");
@@ -68,6 +72,20 @@ async function requestRates(base, codes, fetchImpl) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+// Ask for each currency alone. A fake currency fails by itself and the real ones still work.
+async function requestEachRate(base, codes, fetchImpl) {
+  const rates = {};
+
+  for (const code of codes) {
+    try {
+      Object.assign(rates, await requestRates(base, [code], fetchImpl));
+    } catch (error) {
+      // This currency has no rate. We skip it.
+    }
+  }
+  return rates;
 }
 
 // ---------- What other files can use ----------
@@ -113,7 +131,15 @@ export async function loadRates(base, codes, options = {}) {
 
   if (codes.length > 0 && (options.force || !isFresh || !hasAll)) {
     try {
-      const got = await requestRates(base, codes, fetchImpl);
+      let got;
+      try {
+        got = await requestRates(base, codes, fetchImpl);
+      } catch (problem) {
+        // 422 means one of the codes is not a real currency. Ask for each one alone.
+        if (problem.status !== 422) throw problem;
+        got = await requestEachRate(base, codes, fetchImpl);
+        if (Object.keys(got).length === 0) throw new Error("No new rates came back.");
+      }
       rates = { ...saved, ...got };
       fetchedAt = now.getTime();
       source = "network";
