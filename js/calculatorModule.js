@@ -95,12 +95,16 @@ function getRate(currency, baseCurrency, rates) {
   return Number.isFinite(rate) && rate > 0 ? rate : null;
 }
 
-// Add up all the money for a list of rules inside the window.
-function sumItems(items, from, to, baseCurrency, rates, skipped) {
-  let total = 0;
+// ---------- Dated money movements ----------
+// One move = { date, kind, id, name, amount }.
+// amount is in the main money: + means money in, - means money out.
+
+// Moves for plain rules (incomes and bills): one move for every date the rule happens.
+function ruleMoves(items, kind, sign, from, to, baseCurrency, rates, skipped) {
+  const moves = [];
   for (const item of items) {
-    const times = getOccurrences(item, from, to).length;
-    if (times === 0) continue;
+    const dates = getOccurrences(item, from, to);
+    if (dates.length === 0) continue;
 
     const rate = getRate(item.currency, baseCurrency, rates);
     if (rate === null) {
@@ -108,75 +112,74 @@ function sumItems(items, from, to, baseCurrency, rates, skipped) {
       skipped.push({ id: item.id, name: item.name, currency: item.currency });
       continue;
     }
-    total += item.amount * rate * times;
+    for (const date of dates) {
+      moves.push({ date, kind, id: item.id, name: item.name, amount: sign * item.amount * rate });
+    }
   }
-  return total;
+  return moves;
 }
 
-// Add up the loan payments that fall inside the window.
-// Payments from the "paid as of" date on are counted off the amount left,
-// and the loan stops when the amount left reaches zero.
-function sumLoans(loans, from, to, baseCurrency, rates, skipped) {
-  let total = 0;
+// Moves for loans. Payments from the "paid as of" date on are counted off
+// the amount left, and the loan stops when the amount left reaches zero.
+function loanMoves(loans, from, to, baseCurrency, rates, skipped) {
+  const moves = [];
   for (const loan of loans) {
     let left = loan.totalOwed - loan.amountPaid;
     if (left <= 0) continue;
 
     const since = loan.paidAsOf ? parseDate(loan.paidAsOf) : from;
-    let inWindow = 0;
-
+    const found = [];
     for (const date of getOccurrences(loan, since, to)) {
       if (left <= 0) break;
       const payment = Math.min(loan.amount, left);
       left = roundMoney(left - payment);
-      if (date >= from) inWindow += payment;
+      if (date >= from) found.push({ date, payment });
     }
-
-    if (inWindow === 0) continue;
+    if (found.length === 0) continue;
 
     const rate = getRate(loan.currency, baseCurrency, rates);
     if (rate === null) {
       skipped.push({ id: loan.id, name: loan.name, currency: loan.currency });
       continue;
     }
-    total += inWindow * rate;
+    for (const { date, payment } of found) {
+      moves.push({ date, kind: "loan", id: loan.id, name: loan.name, amount: -payment * rate });
+    }
   }
-  return total;
+  return moves;
 }
 
-// Add up the installment payments that fall inside the window.
-// Payments from the "paid as of" date on are counted off the payments left,
-// and the plan stops when no payments are left.
-function sumInstallments(plans, from, to, baseCurrency, rates, skipped) {
-  let total = 0;
+// Moves for installment plans. Same idea: the plan stops when no payments are left.
+function installmentMoves(plans, from, to, baseCurrency, rates, skipped) {
+  const moves = [];
   for (const plan of plans) {
     let left = plan.totalPayments - plan.paymentsDone;
     if (left <= 0) continue;
 
     const since = plan.paidAsOf ? parseDate(plan.paidAsOf) : from;
-    let inWindow = 0;
-
+    const found = [];
     for (const date of getOccurrences(plan, since, to)) {
       if (left <= 0) break;
       left -= 1;
-      if (date >= from) inWindow += plan.amount;
+      if (date >= from) found.push(date);
     }
-
-    if (inWindow === 0) continue;
+    if (found.length === 0) continue;
 
     const rate = getRate(plan.currency, baseCurrency, rates);
     if (rate === null) {
       skipped.push({ id: plan.id, name: plan.name, currency: plan.currency });
       continue;
     }
-    total += inWindow * rate;
+    for (const date of found) {
+      moves.push({ date, kind: "installment", id: plan.id, name: plan.name, amount: -plan.amount * rate });
+    }
   }
-  return total;
+  return moves;
 }
 
-// Add up the events that fall inside the window.
-function sumEvents(events, from, to, baseCurrency, rates, skipped) {
-  let total = 0;
+// Moves for events: one move on the event date, if it is inside the window.
+function eventMoves(events, from, to, baseCurrency, rates, skipped) {
+  const moves = [];
   for (const event of events) {
     const date = parseDate(event.date);
     if (date < from || date > to) continue;
@@ -186,9 +189,31 @@ function sumEvents(events, from, to, baseCurrency, rates, skipped) {
       skipped.push({ id: event.id, name: event.name, currency: event.currency });
       continue;
     }
-    total += event.amount * rate;
+    moves.push({ date, kind: "event", id: event.id, name: event.name, amount: -event.amount * rate });
   }
-  return total;
+  return moves;
+}
+
+// Every dated money move from "from" to "to" (both included), oldest first.
+// Money in a currency with no rate is not counted. It is added to "skipped".
+// Card 3 (the projection) will use this same list.
+export function getMovements(state, from, to, rates = {}, skipped = []) {
+  const base = state.settings.baseCurrency;
+  const moves = [
+    ...ruleMoves(state.incomes || [], "income", 1, from, to, base, rates, skipped),
+    ...ruleMoves(state.obligations || [], "bill", -1, from, to, base, rates, skipped),
+    ...eventMoves(state.events || [], from, to, base, rates, skipped),
+    ...loanMoves(state.loans || [], from, to, base, rates, skipped),
+    ...installmentMoves(state.installments || [], from, to, base, rates, skipped),
+  ];
+  return moves.sort((a, b) => a.date - b.date);
+}
+
+// Add up the money of some kinds of moves (always a positive number).
+function totalOf(moves, kinds) {
+  return moves
+    .filter((move) => kinds.includes(move.kind))
+    .reduce((sum, move) => sum + Math.abs(move.amount), 0);
 }
 
 // How much to set aside each week for an event, in the event's own money.
@@ -242,6 +267,126 @@ function sumExpenses(expenses, balanceDate, today, baseCurrency, rates, skipped)
   return total;
 }
 
+// ---------- Forward projection (Card 3) ----------
+
+export const PROJECTION_DAYS = 365;
+
+// Turn a date into "YYYY-MM-DD", in the user's time zone.
+function dateText(date) {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+// Join some days into one group (a week or a month).
+function makeGroup(days) {
+  let income = 0;
+  let outgoing = 0;
+  let lowest = days[0].balance;
+
+  for (const day of days) {
+    for (const move of day.moves) {
+      if (move.amount > 0) income += move.amount;
+      else outgoing -= move.amount;
+    }
+    if (day.balance < lowest) lowest = day.balance;
+  }
+
+  return {
+    start: days[0].date,
+    end: days[days.length - 1].date,
+    endBalance: days[days.length - 1].balance,
+    lowest: roundMoney(lowest),
+    income: roundMoney(income),
+    outgoing: roundMoney(outgoing),
+  };
+}
+
+// The balance for every day ahead, then grouped into weeks and months.
+// Only saved items are used. No spending is guessed.
+// The balance of a day is the balance at the END of that day.
+// options.now      = a date to use as "today" (useful for testing)
+// options.rates    = exchange rates
+// options.days     = how many days ahead (default 365)
+// options.holidays = { "2026-12-25": ["Christmas Day"] }
+export function projectBalance(state, options = {}) {
+  const rates = options.rates || {};
+  const holidays = options.holidays || {};
+  const dayCount = options.days || PROJECTION_DAYS;
+  const today = startOfDay(options.now || new Date());
+  const lastDay = addDays(today, dayCount - 1);
+  const baseCurrency = state.settings.baseCurrency;
+  const skipped = [];
+
+  // Start with the balance, minus what was spent since the balance date.
+  const spent = sumExpenses(
+    state.expenses || [],
+    state.settings.balanceDate,
+    today,
+    baseCurrency,
+    rates,
+    skipped
+  );
+  const startBalance = (Number(state.settings.currentBalance) || 0) - spent;
+
+  // Put every move under its day.
+  const movesByDay = {};
+  for (const move of getMovements(state, today, lastDay, rates, skipped)) {
+    const key = dateText(move.date);
+    if (!movesByDay[key]) movesByDay[key] = [];
+    movesByDay[key].push(move);
+  }
+
+  // Walk through the days one by one.
+  const days = [];
+  let balance = startBalance;
+  for (let i = 0; i < dayCount; i++) {
+    const key = dateText(addDays(today, i));
+    const todaysMoves = movesByDay[key] || [];
+    for (const move of todaysMoves) balance += move.amount;
+
+    days.push({
+      date: key,
+      moves: todaysMoves.map((move) => ({
+        kind: move.kind,
+        id: move.id,
+        name: move.name,
+        amount: roundMoney(move.amount),
+      })),
+      balance: roundMoney(balance),
+      holidays: holidays[key] || [],
+    });
+  }
+
+  // Weeks: blocks of 7 days, starting today. The last block can be shorter.
+  const weeks = [];
+  for (let i = 0; i < days.length; i += 7) {
+    weeks.push(makeGroup(days.slice(i, i + 7)));
+  }
+
+  // Months: calendar months. The first and last month can be partial.
+  const months = [];
+  let current = [];
+  for (const day of days) {
+    if (current.length > 0 && day.date.slice(0, 7) !== current[0].date.slice(0, 7)) {
+      months.push(makeGroup(current));
+      current = [];
+    }
+    current.push(day);
+  }
+  if (current.length > 0) months.push(makeGroup(current));
+
+  return {
+    startDate: dateText(today),
+    baseCurrency,
+    startBalance: roundMoney(startBalance),
+    days,
+    weeks,
+    months,
+    skipped,
+  };
+}
+
 // The main function. Give it the saved data. It gives back the numbers.
 // options.now   = a date to use as "today" (useful for testing)
 // options.rates = exchange rates (we will fill this in Week 6)
@@ -253,19 +398,9 @@ export function calculateSafeSpending(state, options = {}) {
   const skipped = [];
 
   const balance = Number(state.settings.currentBalance) || 0;
-  const inflow = sumItems(state.incomes, today, lastDay, baseCurrency, rates, skipped);
-  const bills = sumItems(state.obligations, today, lastDay, baseCurrency, rates, skipped);
-  const eventCosts = sumEvents(state.events || [], today, lastDay, baseCurrency, rates, skipped);
-  const loanCosts = sumLoans(state.loans || [], today, lastDay, baseCurrency, rates, skipped);
-  const installmentCosts = sumInstallments(
-    state.installments || [],
-    today,
-    lastDay,
-    baseCurrency,
-    rates,
-    skipped
-  );
-  const liabilities = bills + eventCosts + loanCosts + installmentCosts;
+  const moves = getMovements(state, today, lastDay, rates, skipped);
+  const inflow = totalOf(moves, ["income"]);
+  const liabilities = totalOf(moves, ["bill", "event", "loan", "installment"]);
   const spent = sumExpenses(
     state.expenses || [],
     state.settings.balanceDate,
@@ -285,6 +420,7 @@ export function calculateSafeSpending(state, options = {}) {
     inflow: roundMoney(inflow),
     liabilities: roundMoney(liabilities),
     spent: roundMoney(spent),
+    netCashFlow: roundMoney(inflow - liabilities),
     available: roundMoney(available),
     daily: roundMoney(daily),
     weekly: roundMoney(daily * 7),
