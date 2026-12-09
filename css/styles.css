@@ -86,7 +86,7 @@ th, td { padding: var(--space-2) var(--space-3); text-align: left; border-bottom
   border-top: 1px solid var(--border);
   padding: var(--space-3) 0;
 }
-.bottom-nav a { color: var(--teal); text-decoration: none; font-weight: 600; }
+.bottom-nav a { color: var(--teal); text-decoration: none; font-weight: 600; padding: 0.65rem var(--space-5); }
 
 /* Desktop and up */
 @media (min-width: 721px) {
@@ -182,7 +182,15 @@ input:focus, select:focus, .btn:focus-visible { outline: 2px solid var(--teal-li
 .tab-btn:focus-visible { outline: 2px solid var(--teal-light); outline-offset: 1px; }
 
 /* ---------- Edit buttons ---------- */
-.row-actions { display: flex; gap: var(--space-2); }
+.row-actions { display: flex; gap: var(--space-2); flex-shrink: 0; }
+.item-row > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+
+/* Phones: bigger buttons, and the buttons go under the text */
+@media (max-width: 720px) {
+  .item-row { flex-direction: column; align-items: stretch; }
+  .btn--small { min-height: 44px; padding: 0.5rem 1rem; }
+  .row-actions .btn { flex: 1; }
+}
 .btn--secondary { background: var(--card); color: var(--teal); border: 1px solid var(--teal); }
 .btn--secondary:hover { background: var(--bg); }
 
