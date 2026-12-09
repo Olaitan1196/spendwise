@@ -67,6 +67,8 @@ const currencyPanel = document.getElementById("currency-panel");
 const ratesPanel = document.getElementById("rates-panel");
 const projectionPanel = document.getElementById("projection-panel");
 const breakdownChart = document.getElementById("breakdown-chart");
+const filterType = document.getElementById("filter-type");
+const filterSearch = document.getElementById("filter-search");
 
 // The six forms. A list uses these to ask a form to start editing.
 const editors = {};
@@ -153,7 +155,12 @@ function buildTableRows(state) {
     listName: "obligations",
   }));
 
+  const typeWanted = filterType.value;
+  const wordWanted = filterSearch.value.trim().toLowerCase();
+
   return [...incomeRows, ...obligationRows]
+    .filter((row) => typeWanted === "all" || row.type === typeWanted)
+    .filter((row) => row.name.toLowerCase().includes(wordWanted))
     .sort((a, b) => b.startDate.localeCompare(a.startDate))
     .slice(0, MAX_TABLE_ROWS);
 }
@@ -361,6 +368,10 @@ function startApp() {
   editors.loans = draw(loanForm, "loan", "loans", addLoan);
   editors.installments = draw(installmentForm, "installment", "installments", addInstallment);
   setupTabs(debtsTabs);
+
+  // Draw the table again when the user changes the filter.
+  filterType.addEventListener("change", () => render(getState()));
+  filterSearch.addEventListener("input", () => render(getState()));
   renderSettingsForm(currencyPanel, state.settings, saveSettings);
 
   // Redraw the numbers and lists when the data changes.

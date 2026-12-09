@@ -71,6 +71,18 @@
 
       <section aria-labelledby="h-recent">
         <h2 id="h-recent">Recent Obligations &amp; Transactions</h2>
+        <div class="form-grid">
+          <label>Type
+            <select id="filter-type">
+              <option value="all">All</option>
+              <option value="income">Income</option>
+              <option value="obligation">Obligation</option>
+            </select>
+          </label>
+          <label>Search by name
+            <input id="filter-search" type="search" placeholder="Like rent" />
+          </label>
+        </div>
         <div class="table-wrap">
           <table>
             <thead>

@@ -570,7 +570,7 @@ export function renderTransactionsTable(rows, baseCurrency, onRemove, onEdit = n
 
   if (rows.length === 0) {
     const emptyRow = document.createElement("tr");
-    const cell = makeElement("td", "Nothing yet. Add an income or an obligation.");
+    const cell = makeElement("td", "Nothing to show. Add an income or an obligation, or change the filter.");
     cell.colSpan = 7;
     emptyRow.append(cell);
     body.append(emptyRow);
