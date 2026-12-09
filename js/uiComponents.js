@@ -88,14 +88,21 @@ const DETAIL_BUILDERS = {
     ];
     if (item.endDate) details.push(`until ${formatDate(item.endDate)}`);
     details.push(`Total owed ${formatMoney(item.totalOwed, item.currency)}`);
+    details.push(
+      item.amountLeft > 0 ? `Left ${formatMoney(item.amountLeft, item.currency)}` : "Paid off"
+    );
     return details;
   },
-  installment: (item) => [
-    formatMoney(item.amount, item.currency),
-    FREQUENCY_LABELS[item.frequency],
-    `from ${formatDate(item.startDate)}`,
-    `${item.totalPayments} payments`,
-  ],
+  installment: (item) => {
+    const left = item.paymentsLeft === 1 ? "1 payment left" : `${item.paymentsLeft} payments left`;
+    return [
+      formatMoney(item.amount, item.currency),
+      FREQUENCY_LABELS[item.frequency],
+      `from ${formatDate(item.startDate)}`,
+      `${item.totalPayments} payments`,
+      item.paymentsLeft > 0 ? left : "Paid off",
+    ];
+  },
 };
 
 // Make one element. We use textContent, so user words can never run as code.

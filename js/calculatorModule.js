@@ -200,6 +200,30 @@ export function getWeeklySaving(event, now = new Date()) {
   return roundMoney(event.amount / weeks);
 }
 
+// How much of a loan is still owed today, in the loan's own money.
+// Payments from the "paid as of" date up to yesterday count as paid.
+export function getLoanLeft(loan, now = new Date()) {
+  const today = startOfDay(now);
+  const left = loan.totalOwed - loan.amountPaid;
+  if (left <= 0) return 0;
+
+  const since = loan.paidAsOf ? parseDate(loan.paidAsOf) : today;
+  const paid = getOccurrences(loan, since, addDays(today, -1)).length * loan.amount;
+  return Math.max(0, roundMoney(left - paid));
+}
+
+// How many installment payments are still left today.
+// Payments from the "paid as of" date up to yesterday count as paid.
+export function getPaymentsLeft(plan, now = new Date()) {
+  const today = startOfDay(now);
+  const left = plan.totalPayments - plan.paymentsDone;
+  if (left <= 0) return 0;
+
+  const since = plan.paidAsOf ? parseDate(plan.paidAsOf) : today;
+  const paid = getOccurrences(plan, since, addDays(today, -1)).length;
+  return Math.max(0, left - paid);
+}
+
 // Add up the expenses made since the balance date, up to today.
 function sumExpenses(expenses, balanceDate, today, baseCurrency, rates, skipped) {
   const since = balanceDate ? parseDate(balanceDate) : today;

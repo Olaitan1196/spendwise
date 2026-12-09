@@ -14,7 +14,12 @@ import {
   addInstallment,
   removeItem,
 } from "./stateManager.js";
-import { calculateSafeSpending, getWeeklySaving } from "./calculatorModule.js";
+import {
+  calculateSafeSpending,
+  getWeeklySaving,
+  getLoanLeft,
+  getPaymentsLeft,
+} from "./calculatorModule.js";
 import {
   renderEntryForm,
   setFormCurrency,
@@ -156,10 +161,15 @@ function render(state) {
     .map((event) => ({ ...event, weeklySaving: getWeeklySaving(event) }));
   renderItemList(expenseList, expenses, (id) => removeWithConfirm("expenses", id), "expense");
   renderItemList(eventList, events, (id) => removeWithConfirm("events", id), "event");
-  renderItemList(loanList, state.loans, (id) => removeWithConfirm("loans", id), "loan");
+  const loans = state.loans.map((loan) => ({ ...loan, amountLeft: getLoanLeft(loan) }));
+  const plans = state.installments.map((plan) => ({
+    ...plan,
+    paymentsLeft: getPaymentsLeft(plan),
+  }));
+  renderItemList(loanList, loans, (id) => removeWithConfirm("loans", id), "loan");
   renderItemList(
     installmentList,
-    state.installments,
+    plans,
     (id) => removeWithConfirm("installments", id),
     "installment"
   );
