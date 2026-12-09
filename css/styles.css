@@ -181,6 +181,39 @@ input:focus, select:focus, .btn:focus-visible { outline: 2px solid var(--teal-li
 .tab-btn.active { background: var(--teal); color: #fff; }
 .tab-btn:focus-visible { outline: 2px solid var(--teal-light); outline-offset: 1px; }
 
+/* ---------- Money breakdown bars ---------- */
+.bar-chart { list-style: none; padding: 0; margin: 0 0 var(--space-5); }
+.bar-row {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--space-1) var(--space-3);
+  align-items: center;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-2);
+}
+.bar-label { font-size: var(--fs-sm); font-weight: 600; }
+.bar-amount { font-weight: 700; text-align: right; }
+.bar-track {
+  grid-column: 1 / -1;
+  background: var(--bg);
+  border-radius: 999px;
+  height: 14px;
+  overflow: hidden;
+}
+.bar-fill { height: 100%; border-radius: 999px; min-width: 2px; }
+.bar-fill--inflow { background: var(--teal); }
+.bar-fill--bills { background: var(--gold); }
+.bar-fill--debts { background: var(--red); }
+.bar-fill--events { background: var(--muted); }
+
+@media (min-width: 721px) {
+  .bar-row { grid-template-columns: 220px 1fr 140px; }
+  .bar-track { grid-column: auto; }
+}
+
 .rates-meta {
   color: var(--muted);
   font-size: var(--fs-sm);

@@ -25,6 +25,7 @@ import {
   getPaymentsLeft,
 } from "./calculatorModule.js";
 import { getCurrenciesInUse, loadRates } from "./currencyService.js";
+import { renderBreakdownChart } from "./chartRenderer.js";
 import { getYearsAhead, loadHolidays } from "./holidayService.js";
 import {
   formatMoney,
@@ -64,6 +65,7 @@ const debtsTabs = document.getElementById("debts-tabs");
 const currencyPanel = document.getElementById("currency-panel");
 const ratesPanel = document.getElementById("rates-panel");
 const projectionPanel = document.getElementById("projection-panel");
+const breakdownChart = document.getElementById("breakdown-chart");
 
 // The latest exchange rates. They only fit the main currency they were made for.
 let ratesInfo = { base: null, rates: {}, details: {}, missing: [], fetchedAt: null, error: null };
@@ -217,6 +219,7 @@ function render(state) {
   const summary = calculateSafeSpending(state, { now: new Date(), rates });
 
   renderMetrics(summary);
+  renderBreakdownChart(breakdownChart, summary.breakdown, summary.baseCurrency);
   const pace = calculateSpendingPace(state, { now: new Date(), rates });
   const status = getSpendingStatus(summary, pace);
   renderStatusBadge(status);
