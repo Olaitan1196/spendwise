@@ -387,6 +387,21 @@ export function updateItem(listName, id, changes) {
   return { ok: true };
 }
 
+// For What-if. Checks a pretend installment or event and builds it.
+// It does NOT save anything and does NOT change the data.
+// kind: "installment" or "event"
+export function buildPretendItem(kind, data) {
+  const tools = {
+    installment: [validateInstallment, buildInstallment],
+    event: [validateEvent, buildEvent],
+  };
+  const pair = tools[kind];
+  if (!pair) return { ok: false, error: "Unknown kind." };
+  const found = pair[0](data);
+  if (found) return { ok: false, ...found };
+  return { ok: true, item: pair[1](data) };
+}
+
 export function removeItem(listName, id) {
   if (!LIST_NAMES.includes(listName)) return { ok: false, error: "Unknown list." };
   state[listName] = state[listName].filter((item) => item.id !== id);
