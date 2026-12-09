@@ -176,6 +176,26 @@ function removeWithConfirm(listName, id) {
   }
 }
 
+// Edit an item from the dashboard table.
+// It opens the page that holds the form, then fills the form.
+function editFromTable(listName, id) {
+  const item = getState()[listName].find((entry) => entry.id === id);
+  if (!item) return;
+
+  const form = listName === "incomes" ? incomeForm : obligationForm;
+  const view = form.closest("[data-view]");
+
+  // If we cannot find the page, or we are already on it, just fill the form.
+  if (!view || view.dataset.view === getRouteName()) {
+    editors[listName].startEdit(item);
+    return;
+  }
+
+  // Wait until the page has switched, then fill the form.
+  window.addEventListener("hashchange", () => editors[listName].startEdit(item), { once: true });
+  window.location.hash = view.dataset.view;
+}
+
 // Used by the settings form. It saves all three values.
 function saveSettings({ baseCurrency, currentBalance, country }) {
   const currencyResult = setBaseCurrency(baseCurrency);
@@ -313,7 +333,7 @@ function render(state) {
     ...row,
     converted: convertToBase(row, state.settings.baseCurrency, rates),
   }));
-  renderTransactionsTable(tableRows, state.settings.baseCurrency, removeWithConfirm);
+  renderTransactionsTable(tableRows, state.settings.baseCurrency, removeWithConfirm, editFromTable);
 
   setFormCurrency(incomeForm, state.settings.baseCurrency);
   setFormCurrency(obligationForm, state.settings.baseCurrency);

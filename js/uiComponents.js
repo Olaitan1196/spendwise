@@ -564,7 +564,7 @@ export function renderItemList(listElement, items, onRemove, kind = "recurring",
 
 // Draw the table on the dashboard.
 // Each row is: { type, listName, id, startDate, category, name, amount, currency }
-export function renderTransactionsTable(rows, baseCurrency, onRemove) {
+export function renderTransactionsTable(rows, baseCurrency, onRemove, onEdit = null) {
   const body = document.getElementById("transactions-body");
   body.replaceChildren();
 
@@ -592,7 +592,10 @@ export function renderTransactionsTable(rows, baseCurrency, onRemove) {
     );
 
     const actionCell = document.createElement("td");
-    actionCell.append(makeRemoveButton(row.name, () => onRemove(row.listName, row.id)));
+    const buttons = makeElement("div", undefined, "row-actions");
+    if (onEdit) buttons.append(makeEditButton(row.name, () => onEdit(row.listName, row.id)));
+    buttons.append(makeRemoveButton(row.name, () => onRemove(row.listName, row.id)));
+    actionCell.append(buttons);
     tr.append(actionCell);
     body.append(tr);
   }
