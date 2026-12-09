@@ -300,7 +300,9 @@ function showError(form, result) {
 // onSubmit(data) must give back { ok: true } or { ok: false, field, error }
 // "field" is the name of the wrong box, so the error shows next to it.
 // Call this only ONE time for each form.
-export function renderEntryForm(form, kind, defaultCurrency, onSubmit, onUpdate) {
+export function renderEntryForm(form, kind, defaultCurrency, onSubmit, onUpdate, options = {}) {
+  // options.buttonText = words on the button. options.keepValues = do not clear the boxes after a good submit.
+  const addText = options.buttonText || BUTTON_TEXT[kind];
   const fields = FORM_FIELDS[kind];
   const idPrefix = form.id || `${kind}-form`;
   // The id of the item being edited. It is null when the form is adding.
@@ -311,7 +313,7 @@ export function renderEntryForm(form, kind, defaultCurrency, onSubmit, onUpdate)
     <div class="form-grid">
       ${fields.map((field) => fieldHtml(field, `${idPrefix}-${field.name}-error`)).join("")}
     </div>
-    <button type="submit" class="btn">${BUTTON_TEXT[kind]}</button>
+    <button type="submit" class="btn">${addText}</button>
     <button type="button" class="btn btn--secondary" data-cancel hidden>Cancel</button>
     <p class="form-error" role="alert" hidden></p>
   `;
@@ -340,6 +342,7 @@ export function renderEntryForm(form, kind, defaultCurrency, onSubmit, onUpdate)
       return;
     }
 
+    if (options.keepValues) return;
     resetForm();
     form.elements.namedItem(fields[0].name).focus();
   });
@@ -375,7 +378,7 @@ export function renderEntryForm(form, kind, defaultCurrency, onSubmit, onUpdate)
       if (wasEditing && field.type === "select") box.selectedIndex = 0;
     }
     if (wasEditing) form.elements.currency.value = form.elements.currency.dataset.autofill;
-    submitButton.textContent = BUTTON_TEXT[kind];
+    submitButton.textContent = addText;
     cancelButton.hidden = true;
   }
 
@@ -784,6 +787,18 @@ export function renderAlertBanner(messages) {
   for (const message of messages) {
     banner.append(makeElement("p", message));
   }
+}
+
+// Show the What-if answer: the daily amount now, with the pretend item, and the difference.
+export function renderWhatIfResult(element, now, withIt, currency) {
+  const difference = Math.round((withIt - now) * 100) / 100;
+  const sign = difference > 0 ? "+" : difference < 0 ? "-" : "";
+  element.replaceChildren(
+    makeElement("p", `Safe Daily Power now: ${formatMoney(now, currency)}`),
+    makeElement("p", `Safe Daily Power with this: ${formatMoney(withIt, currency)}`),
+    makeElement("p", `Difference: ${sign}${formatMoney(Math.abs(difference), currency)} a day`)
+  );
+  element.hidden = false;
 }
 
 // status: "ok", "warn" or "danger"

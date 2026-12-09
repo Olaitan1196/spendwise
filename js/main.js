@@ -15,6 +15,7 @@ import {
   addInstallment,
   removeItem,
   updateItem,
+  buildPretendItem,
 } from "./stateManager.js";
 import {
   calculateSafeSpending,
@@ -40,6 +41,7 @@ import {
   renderStatusBadge,
   renderRatesPanel,
   renderProjectionPanel,
+  renderWhatIfResult,
   setupTabs,
 } from "./uiComponents.js";
 
@@ -69,6 +71,10 @@ const projectionPanel = document.getElementById("projection-panel");
 const breakdownChart = document.getElementById("breakdown-chart");
 const filterType = document.getElementById("filter-type");
 const filterSearch = document.getElementById("filter-search");
+const whatIfTabs = document.getElementById("whatif-tabs");
+const whatIfInstallmentForm = document.getElementById("whatif-installment-form");
+const whatIfEventForm = document.getElementById("whatif-event-form");
+const whatIfResult = document.getElementById("whatif-result");
 
 // The six forms. A list uses these to ask a form to start editing.
 const editors = {};
@@ -201,6 +207,33 @@ function editFromTable(listName, id) {
   // Wait until the page has switched, then fill the form.
   window.addEventListener("hashchange", () => editors[listName].startEdit(item), { once: true });
   window.location.hash = view.dataset.view;
+}
+
+// What-if: add a pretend item to a COPY of the data and compare. Nothing is saved.
+function runWhatIf(kind, data) {
+  const made = buildPretendItem(kind, data);
+  if (!made.ok) return made;
+
+  const state = getState();
+  const rates = ratesInfo.base === state.settings.baseCurrency ? ratesInfo.rates : {};
+  const now = new Date();
+  const before = calculateSafeSpending(state, { now, rates });
+
+  const copy = getState();
+  copy[kind === "installment" ? "installments" : "events"].push(made.item);
+  const after = calculateSafeSpending(copy, { now, rates });
+
+  // If the pretend item was skipped (no exchange rate), the answer would be wrong.
+  if (after.skipped.length > before.skipped.length) {
+    return {
+      ok: false,
+      field: "currency",
+      error: "There is no exchange rate for this currency yet, so it cannot be tested.",
+    };
+  }
+
+  renderWhatIfResult(whatIfResult, before.daily, after.daily, before.baseCurrency);
+  return { ok: true };
 }
 
 // Used by the settings form. It saves all three values.
@@ -348,6 +381,8 @@ function render(state) {
   setFormCurrency(eventForm, state.settings.baseCurrency);
   setFormCurrency(loanForm, state.settings.baseCurrency);
   setFormCurrency(installmentForm, state.settings.baseCurrency);
+  setFormCurrency(whatIfInstallmentForm, state.settings.baseCurrency);
+  setFormCurrency(whatIfEventForm, state.settings.baseCurrency);
 }
 
 // ---------- Start the app ----------
@@ -368,6 +403,18 @@ function startApp() {
   editors.loans = draw(loanForm, "loan", "loans", addLoan);
   editors.installments = draw(installmentForm, "installment", "installments", addInstallment);
   setupTabs(debtsTabs);
+
+  // What-if forms. They never save anything.
+  const whatIfOptions = { buttonText: "Test it", keepValues: true };
+  renderEntryForm(
+    whatIfInstallmentForm, "installment", base,
+    (data) => runWhatIf("installment", data), null, whatIfOptions
+  );
+  renderEntryForm(
+    whatIfEventForm, "event", base,
+    (data) => runWhatIf("event", data), null, whatIfOptions
+  );
+  setupTabs(whatIfTabs);
 
   // Draw the table again when the user changes the filter.
   filterType.addEventListener("change", () => render(getState()));

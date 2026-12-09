@@ -52,6 +52,24 @@
         </article>
       </div>
 
+      <section aria-labelledby="h-whatif">
+        <h2 id="h-whatif">What If?</h2>
+        <p>Try a pretend installment or event. Nothing is saved.</p>
+        <div id="whatif-tabs">
+          <div class="tabs" role="tablist" aria-label="What if">
+            <button type="button" class="tab-btn" role="tab" data-tab="installment">Installment</button>
+            <button type="button" class="tab-btn" role="tab" data-tab="event">Event</button>
+          </div>
+          <div role="tabpanel" data-tab-panel="installment">
+            <form id="whatif-installment-form" novalidate></form>
+          </div>
+          <div role="tabpanel" data-tab-panel="event" hidden>
+            <form id="whatif-event-form" novalidate></form>
+          </div>
+        </div>
+        <div id="whatif-result" role="status" hidden></div>
+      </section>
+
       <section aria-labelledby="h-breakdown">
         <h2 id="h-breakdown">Money Breakdown</h2>
         <p>The next 30 days</p>
