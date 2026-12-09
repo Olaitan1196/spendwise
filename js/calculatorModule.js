@@ -401,6 +401,12 @@ export function calculateSafeSpending(state, options = {}) {
   const moves = getMovements(state, today, lastDay, rates, skipped);
   const inflow = totalOf(moves, ["income"]);
   const liabilities = totalOf(moves, ["bill", "event", "loan", "installment"]);
+  const breakdown = {
+    inflow: roundMoney(inflow),
+    bills: roundMoney(totalOf(moves, ["bill"])),
+    debts: roundMoney(totalOf(moves, ["loan", "installment"])),
+    events: roundMoney(totalOf(moves, ["event"])),
+  };
   const spent = sumExpenses(
     state.expenses || [],
     state.settings.balanceDate,
@@ -421,10 +427,49 @@ export function calculateSafeSpending(state, options = {}) {
     liabilities: roundMoney(liabilities),
     spent: roundMoney(spent),
     netCashFlow: roundMoney(inflow - liabilities),
+    breakdown,
     available: roundMoney(available),
     daily: roundMoney(daily),
     weekly: roundMoney(daily * 7),
     shortfall: available < 0,
     skipped,
   };
+}
+
+// ---------- Spending pace and status (Card 2) ----------
+
+export const PACE_DAYS = 7;
+// "Be careful" starts when the pace is this share of the safe daily amount.
+export const WARN_RATIO = 0.8;
+
+// How much the user spends each day, from the last PACE_DAYS days (today included).
+// We always divide by PACE_DAYS, so one big shop does not look like a daily habit.
+export function calculateSpendingPace(state, options = {}) {
+  const rates = options.rates || {};
+  const today = startOfDay(options.now || new Date());
+  const since = addDays(today, -(PACE_DAYS - 1));
+
+  const recent = sumExpenses(
+    state.expenses || [],
+    dateText(since),
+    today,
+    state.settings.baseCurrency,
+    rates,
+    []
+  );
+
+  return {
+    days: PACE_DAYS,
+    recent: roundMoney(recent),
+    daily: roundMoney(recent / PACE_DAYS),
+  };
+}
+
+// Give back "ok", "warn" or "danger".
+// summary comes from calculateSafeSpending. pace comes from calculateSpendingPace.
+export function getSpendingStatus(summary, pace) {
+  if (summary.shortfall) return "danger";
+  if (pace.daily > summary.daily) return "danger";
+  if (pace.daily >= summary.daily * WARN_RATIO) return "warn";
+  return "ok";
 }

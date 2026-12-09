@@ -18,6 +18,8 @@ import {
 import {
   calculateSafeSpending,
   projectBalance,
+  calculateSpendingPace,
+  getSpendingStatus,
   getWeeklySaving,
   getLoanLeft,
   getPaymentsLeft,
@@ -25,6 +27,7 @@ import {
 import { getCurrenciesInUse, loadRates } from "./currencyService.js";
 import { getYearsAhead, loadHolidays } from "./holidayService.js";
 import {
+  formatMoney,
   renderEntryForm,
   setFormCurrency,
   renderSettingsForm,
@@ -101,11 +104,20 @@ function showRoute() {
 }
 
 // Make the warning lines for the top of the dashboard.
-function buildAlertMessages(summary, oldRates) {
+function buildAlertMessages(summary, oldRates, pace, status) {
   const messages = [];
+  const money = (number) => formatMoney(number, summary.baseCurrency);
 
   if (summary.shortfall) {
     messages.push("Your bills are more than your money for the next 30 days.");
+  } else if (status === "danger") {
+    messages.push(
+      `At your pace of ${money(pace.daily)} a day over the last ${pace.days} days, your money will run out before the 30 days end. Your safe amount is ${money(summary.daily)} a day.`
+    );
+  } else if (status === "warn") {
+    messages.push(
+      `You are spending ${money(pace.daily)} a day over the last ${pace.days} days. Your safe amount is ${money(summary.daily)} a day, so be careful.`
+    );
   }
 
   if (summary.skipped.length > 0) {
@@ -119,11 +131,6 @@ function buildAlertMessages(summary, oldRates) {
   }
 
   return messages;
-}
-
-// For now there are only two states. A "be careful" state comes in Week 6.
-function getStatus(summary) {
-  return summary.shortfall ? "danger" : "ok";
 }
 
 // Join incomes and obligations into one list for the dashboard table.
@@ -210,7 +217,9 @@ function render(state) {
   const summary = calculateSafeSpending(state, { now: new Date(), rates });
 
   renderMetrics(summary);
-  renderStatusBadge(getStatus(summary));
+  const pace = calculateSpendingPace(state, { now: new Date(), rates });
+  const status = getSpendingStatus(summary, pace);
+  renderStatusBadge(status);
   // Holidays for an old country would be wrong, so we ignore them.
   const country = state.settings.country || "NG";
   const holidaysReady = holidayInfo.country === country;
@@ -231,7 +240,7 @@ function render(state) {
         .map((code) => ({ code, ageDays: ratesInfo.details[code].ageDays }))
     : [];
 
-  renderAlertBanner(buildAlertMessages(summary, oldRates));
+  renderAlertBanner(buildAlertMessages(summary, oldRates, pace, status));
   renderRatesPanel(
     ratesPanel,
     state.settings.baseCurrency,
