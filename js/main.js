@@ -14,6 +14,7 @@ import {
   addLoan,
   addInstallment,
   removeItem,
+  updateItem,
 } from "./stateManager.js";
 import {
   calculateSafeSpending,
@@ -66,6 +67,9 @@ const currencyPanel = document.getElementById("currency-panel");
 const ratesPanel = document.getElementById("rates-panel");
 const projectionPanel = document.getElementById("projection-panel");
 const breakdownChart = document.getElementById("breakdown-chart");
+
+// The six forms. A list uses these to ask a form to start editing.
+const editors = {};
 
 // The latest exchange rates. They only fit the main currency they were made for.
 let ratesInfo = { base: null, rates: {}, details: {}, missing: [], fetchedAt: null, error: null };
@@ -252,28 +256,57 @@ function render(state) {
     () => refreshRates(true)
   );
 
-  renderItemList(incomeList, state.incomes, (id) => removeWithConfirm("incomes", id));
-  renderItemList(obligationList, state.obligations, (id) =>
-    removeWithConfirm("obligations", id)
+  renderItemList(
+    incomeList,
+    state.incomes,
+    (id) => removeWithConfirm("incomes", id),
+    "recurring",
+    (item) => editors.incomes.startEdit(item)
+  );
+  renderItemList(
+    obligationList,
+    state.obligations,
+    (id) => removeWithConfirm("obligations", id),
+    "recurring",
+    (item) => editors.obligations.startEdit(item)
   );
   // Expenses: newest first. Events: the soonest first.
   const expenses = [...state.expenses].sort((a, b) => b.date.localeCompare(a.date));
   const events = [...state.events]
     .sort((a, b) => a.date.localeCompare(b.date))
     .map((event) => ({ ...event, weeklySaving: getWeeklySaving(event) }));
-  renderItemList(expenseList, expenses, (id) => removeWithConfirm("expenses", id), "expense");
-  renderItemList(eventList, events, (id) => removeWithConfirm("events", id), "event");
+  renderItemList(
+    expenseList,
+    expenses,
+    (id) => removeWithConfirm("expenses", id),
+    "expense",
+    (item) => editors.expenses.startEdit(item)
+  );
+  renderItemList(
+    eventList,
+    events,
+    (id) => removeWithConfirm("events", id),
+    "event",
+    (item) => editors.events.startEdit(item)
+  );
   const loans = state.loans.map((loan) => ({ ...loan, amountLeft: getLoanLeft(loan) }));
   const plans = state.installments.map((plan) => ({
     ...plan,
     paymentsLeft: getPaymentsLeft(plan),
   }));
-  renderItemList(loanList, loans, (id) => removeWithConfirm("loans", id), "loan");
+  renderItemList(
+    loanList,
+    loans,
+    (id) => removeWithConfirm("loans", id),
+    "loan",
+    (item) => editors.loans.startEdit(item)
+  );
   renderItemList(
     installmentList,
     plans,
     (id) => removeWithConfirm("installments", id),
-    "installment"
+    "installment",
+    (item) => editors.installments.startEdit(item)
   );
 
   const tableRows = buildTableRows(state).map((row) => ({
@@ -296,12 +329,17 @@ function startApp() {
   const state = getState();
 
   // Draw the forms one time. They stay on the page.
-  renderEntryForm(incomeForm, "income", state.settings.baseCurrency, addIncome);
-  renderEntryForm(obligationForm, "obligation", state.settings.baseCurrency, addObligation);
-  renderEntryForm(expenseForm, "expense", state.settings.baseCurrency, addExpense);
-  renderEntryForm(eventForm, "event", state.settings.baseCurrency, addEvent);
-  renderEntryForm(loanForm, "loan", state.settings.baseCurrency, addLoan);
-  renderEntryForm(installmentForm, "installment", state.settings.baseCurrency, addInstallment);
+  const base = state.settings.baseCurrency;
+  const draw = (form, kind, listName, addFunction) =>
+    renderEntryForm(form, kind, base, addFunction, (id, data) =>
+      updateItem(listName, id, data)
+    );
+  editors.incomes = draw(incomeForm, "income", "incomes", addIncome);
+  editors.obligations = draw(obligationForm, "obligation", "obligations", addObligation);
+  editors.expenses = draw(expenseForm, "expense", "expenses", addExpense);
+  editors.events = draw(eventForm, "event", "events", addEvent);
+  editors.loans = draw(loanForm, "loan", "loans", addLoan);
+  editors.installments = draw(installmentForm, "installment", "installments", addInstallment);
   setupTabs(debtsTabs);
   renderSettingsForm(currencyPanel, state.settings, saveSettings);
 

@@ -381,6 +381,7 @@ export function updateItem(listName, id, changes) {
     merged.paymentsDone = Number(merged.paymentsDone || 0);
     if (merged.paymentsDone !== state.installments[index].paymentsDone) merged.paidAsOf = todayText();
   }
+  if ("endDate" in merged) merged.endDate = merged.endDate || null;
   state[listName][index] = { ...merged, id, amount: Number(merged.amount), currency: merged.currency.toUpperCase() };
   commit();
   return { ok: true };

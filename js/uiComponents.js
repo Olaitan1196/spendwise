@@ -30,7 +30,7 @@ function capitalize(text) {
 }
 
 // Show money the nice way, like "$1,200.00".
-function formatMoney(amount, currency) {
+export function formatMoney(amount, currency) {
   try {
     return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(amount);
   } catch (error) {
@@ -122,6 +122,14 @@ function makeRemoveButton(name, onClick) {
   const button = makeElement("button", "Remove", "btn btn--small btn--danger");
   button.type = "button";
   button.setAttribute("aria-label", `Remove ${name}`);
+  button.addEventListener("click", onClick);
+  return button;
+}
+
+function makeEditButton(name, onClick) {
+  const button = makeElement("button", "Edit", "btn btn--small");
+  button.type = "button";
+  button.setAttribute("aria-label", `Edit ${name}`);
   button.addEventListener("click", onClick);
   return button;
 }
@@ -292,9 +300,11 @@ function showError(form, result) {
 // onSubmit(data) must give back { ok: true } or { ok: false, field, error }
 // "field" is the name of the wrong box, so the error shows next to it.
 // Call this only ONE time for each form.
-export function renderEntryForm(form, kind, defaultCurrency, onSubmit) {
+export function renderEntryForm(form, kind, defaultCurrency, onSubmit, onUpdate) {
   const fields = FORM_FIELDS[kind];
   const idPrefix = form.id || `${kind}-form`;
+  // The id of the item being edited. It is null when the form is adding.
+  let editingId = null;
 
   form.noValidate = true;
   form.innerHTML = `
@@ -302,8 +312,11 @@ export function renderEntryForm(form, kind, defaultCurrency, onSubmit) {
       ${fields.map((field) => fieldHtml(field, `${idPrefix}-${field.name}-error`)).join("")}
     </div>
     <button type="submit" class="btn">${BUTTON_TEXT[kind]}</button>
+    <button type="button" class="btn btn--secondary" data-cancel hidden>Cancel</button>
     <p class="form-error" role="alert" hidden></p>
   `;
+  const submitButton = form.querySelector('button[type="submit"]');
+  const cancelButton = form.querySelector("[data-cancel]");
 
   for (const field of fields) {
     if (field.today) form.elements.namedItem(field.name).value = todayText();
@@ -319,18 +332,54 @@ export function renderEntryForm(form, kind, defaultCurrency, onSubmit) {
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     clearErrors(form);
-    const result = onSubmit(Object.fromEntries(new FormData(form)));
+    const data = Object.fromEntries(new FormData(form));
+    const result = editingId ? onUpdate(editingId, data) : onSubmit(data);
 
     if (!result.ok) {
       showError(form, result);
       return;
     }
 
-    for (const field of fields) {
-      if (field.clear) form.elements.namedItem(field.name).value = "";
-    }
+    resetForm();
     form.elements.namedItem(fields[0].name).focus();
   });
+
+  cancelButton.addEventListener("click", () => {
+    clearErrors(form);
+    resetForm();
+  });
+
+  // Fill the form with an item, so the user can change it.
+  function startEdit(item) {
+    clearErrors(form);
+    editingId = item.id;
+    for (const field of fields) {
+      const value = item[field.name];
+      form.elements.namedItem(field.name).value =
+        value === null || value === undefined ? "" : value;
+    }
+    submitButton.textContent = "Save changes";
+    cancelButton.hidden = false;
+    form.scrollIntoView({ behavior: "smooth", block: "start" });
+    form.elements.namedItem(fields[0].name).focus();
+  }
+
+  // Go back to the normal "add" form.
+  function resetForm() {
+    const wasEditing = editingId !== null;
+    editingId = null;
+    for (const field of fields) {
+      const box = form.elements.namedItem(field.name);
+      if (field.clear) box.value = "";
+      if (wasEditing && field.today) box.value = todayText();
+      if (wasEditing && field.type === "select") box.selectedIndex = 0;
+    }
+    if (wasEditing) form.elements.currency.value = form.elements.currency.dataset.autofill;
+    submitButton.textContent = BUTTON_TEXT[kind];
+    cancelButton.hidden = true;
+  }
+
+  return { startEdit };
 }
 
 // When the main currency changes, update the currency box in the form.
@@ -487,7 +536,7 @@ export function setupTabs(container) {
 
 // Draw a list of things.
 // kind: "recurring" (income and obligations, the default), "expense" or "event"
-export function renderItemList(listElement, items, onRemove, kind = "recurring") {
+export function renderItemList(listElement, items, onRemove, kind = "recurring", onEdit = null) {
   listElement.replaceChildren();
 
   if (items.length === 0) {
@@ -504,7 +553,11 @@ export function renderItemList(listElement, items, onRemove, kind = "recurring")
     info.append(makeElement("strong", item.name));
     info.append(makeElement("p", details.join(" · "), "item-details"));
 
-    row.append(info, makeRemoveButton(item.name, () => onRemove(item.id)));
+    const buttons = makeElement("div", undefined, "row-actions");
+    if (onEdit) buttons.append(makeEditButton(item.name, () => onEdit(item)));
+    buttons.append(makeRemoveButton(item.name, () => onRemove(item.id)));
+
+    row.append(info, buttons);
     listElement.append(row);
   }
 }
