@@ -444,7 +444,7 @@ export function renderTransactionsTable(rows, baseCurrency, onRemove) {
   for (const row of rows) {
     const tr = document.createElement("tr");
     const converted =
-      row.currency === baseCurrency ? formatMoney(row.amount, baseCurrency) : "—";
+      row.converted === null ? "No rate" : formatMoney(row.converted, baseCurrency);
 
     tr.append(
       makeElement("td", formatDate(row.startDate)),

@@ -20,6 +20,7 @@ import {
   getLoanLeft,
   getPaymentsLeft,
 } from "./calculatorModule.js";
+import { getCurrenciesInUse, loadRates } from "./currencyService.js";
 import {
   renderEntryForm,
   setFormCurrency,
@@ -53,6 +54,11 @@ const loanList = document.getElementById("loan-list");
 const installmentList = document.getElementById("installment-list");
 const debtsTabs = document.getElementById("debts-tabs");
 const currencyPanel = document.getElementById("currency-panel");
+
+// The latest exchange rates. They only fit the main currency they were made for.
+let ratesInfo = { base: null, rates: {}, details: {}, missing: [], fetchedAt: null, error: null };
+// Remembers which main currency and other currencies we last asked about.
+let ratesKey = "";
 
 // Find which page the user wants, from the web address (like #income).
 function getRouteName() {
@@ -122,6 +128,13 @@ function buildTableRows(state) {
     .slice(0, MAX_TABLE_ROWS);
 }
 
+// Turn an item's amount into the main currency. Gives back null if we have no rate.
+function convertToBase(item, base, rates) {
+  if (item.currency === base) return item.amount;
+  const rate = rates[item.currency];
+  return rate ? item.amount * rate : null;
+}
+
 // Ask the user first, then remove.
 function removeWithConfirm(listName, id) {
   const state = getState();
@@ -140,11 +153,28 @@ function saveSettings({ baseCurrency, currentBalance }) {
   return setCurrentBalance(currentBalance);
 }
 
+// Get rates for the currencies the user uses. Then draw again.
+async function refreshRates(force = false) {
+  const state = getState();
+  const base = state.settings.baseCurrency;
+  const codes = getCurrenciesInUse(state);
+  const key = `${base}:${codes.join(",")}`;
+  ratesKey = key;
+
+  const result = await loadRates(base, codes, { force });
+  if (key !== ratesKey) return; // The user changed something while we waited.
+
+  ratesInfo = { base, ...result };
+  render(getState());
+}
+
 // ---------- Draw everything ----------
 
 // This runs one time at the start, and again every time the data changes.
 function render(state) {
-  const summary = calculateSafeSpending(state);
+  // Rates for an old main currency would give wrong numbers, so we ignore them.
+  const rates = ratesInfo.base === state.settings.baseCurrency ? ratesInfo.rates : {};
+  const summary = calculateSafeSpending(state, { now: new Date(), rates });
 
   renderMetrics(summary);
   renderStatusBadge(getStatus(summary));
@@ -174,7 +204,11 @@ function render(state) {
     "installment"
   );
 
-  renderTransactionsTable(buildTableRows(state), state.settings.baseCurrency, removeWithConfirm);
+  const tableRows = buildTableRows(state).map((row) => ({
+    ...row,
+    converted: convertToBase(row, state.settings.baseCurrency, rates),
+  }));
+  renderTransactionsTable(tableRows, state.settings.baseCurrency, removeWithConfirm);
 
   setFormCurrency(incomeForm, state.settings.baseCurrency);
   setFormCurrency(obligationForm, state.settings.baseCurrency);
@@ -200,8 +234,14 @@ function startApp() {
   renderSettingsForm(currencyPanel, state.settings, saveSettings);
 
   // Redraw the numbers and lists when the data changes.
-  subscribe(render);
+  subscribe((newState) => {
+    render(newState);
+    // If the main currency or the other currencies changed, ask for rates again.
+    const base = newState.settings.baseCurrency;
+    if (`${base}:${getCurrenciesInUse(newState).join(",")}` !== ratesKey) refreshRates();
+  });
   render(state);
+  refreshRates();
 
   // Switch pages when the web address changes.
   window.addEventListener("hashchange", showRoute);
