@@ -11,6 +11,7 @@ export function renderBreakdownChart(container, breakdown, currency) {
     { key: "bills", label: "Bills", value: breakdown.bills },
     { key: "debts", label: "Debts (loans and installments)", value: breakdown.debts },
     { key: "events", label: "Events", value: breakdown.events },
+    { key: "spent", label: "Spent", value: breakdown.spent },
   ];
 
   // The biggest number gets a full bar. The others are smaller.

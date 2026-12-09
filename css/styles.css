@@ -208,6 +208,7 @@ input:focus, select:focus, .btn:focus-visible { outline: 2px solid var(--teal-li
 .bar-fill--bills { background: var(--gold); }
 .bar-fill--debts { background: var(--red); }
 .bar-fill--events { background: var(--muted); }
+.bar-fill--spent { background: var(--text); }
 
 @media (min-width: 721px) {
   .bar-row { grid-template-columns: 220px 1fr 140px; }

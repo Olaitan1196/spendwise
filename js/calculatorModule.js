@@ -427,7 +427,7 @@ export function calculateSafeSpending(state, options = {}) {
     liabilities: roundMoney(liabilities),
     spent: roundMoney(spent),
     netCashFlow: roundMoney(inflow - liabilities),
-    breakdown,
+    breakdown: { ...breakdown, spent: roundMoney(spent) },
     available: roundMoney(available),
     daily: roundMoney(daily),
     weekly: roundMoney(daily * 7),
