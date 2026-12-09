@@ -6,6 +6,7 @@ import {
   subscribe,
   setBaseCurrency,
   setCurrentBalance,
+  setCountry,
   addIncome,
   addObligation,
   addExpense,
@@ -16,11 +17,13 @@ import {
 } from "./stateManager.js";
 import {
   calculateSafeSpending,
+  projectBalance,
   getWeeklySaving,
   getLoanLeft,
   getPaymentsLeft,
 } from "./calculatorModule.js";
 import { getCurrenciesInUse, loadRates } from "./currencyService.js";
+import { getYearsAhead, loadHolidays } from "./holidayService.js";
 import {
   renderEntryForm,
   setFormCurrency,
@@ -31,6 +34,7 @@ import {
   renderAlertBanner,
   renderStatusBadge,
   renderRatesPanel,
+  renderProjectionPanel,
   setupTabs,
 } from "./uiComponents.js";
 
@@ -56,11 +60,17 @@ const installmentList = document.getElementById("installment-list");
 const debtsTabs = document.getElementById("debts-tabs");
 const currencyPanel = document.getElementById("currency-panel");
 const ratesPanel = document.getElementById("rates-panel");
+const projectionPanel = document.getElementById("projection-panel");
 
 // The latest exchange rates. They only fit the main currency they were made for.
 let ratesInfo = { base: null, rates: {}, details: {}, missing: [], fetchedAt: null, error: null };
 // Remembers which main currency and other currencies we last asked about.
 let ratesKey = "";
+
+// The latest holidays. They only fit the country they were made for.
+let holidayInfo = { country: null, holidays: {}, missingYears: [], error: null };
+// Remembers which country and years we last asked about.
+let holidayKey = "";
 
 // Find which page the user wants, from the web address (like #income).
 function getRouteName() {
@@ -153,10 +163,12 @@ function removeWithConfirm(listName, id) {
   }
 }
 
-// Used by the settings form. It saves both values.
-function saveSettings({ baseCurrency, currentBalance }) {
+// Used by the settings form. It saves all three values.
+function saveSettings({ baseCurrency, currentBalance, country }) {
   const currencyResult = setBaseCurrency(baseCurrency);
   if (!currencyResult.ok) return currencyResult;
+  const countryResult = setCountry(country);
+  if (!countryResult.ok) return countryResult;
   return setCurrentBalance(currentBalance);
 }
 
@@ -175,6 +187,20 @@ async function refreshRates(force = false) {
   render(getState());
 }
 
+// Get the holidays for the user's country. Then draw again.
+async function refreshHolidays(force = false) {
+  const country = getState().settings.country || "NG";
+  const years = getYearsAhead();
+  const key = `${country}:${years.join(",")}`;
+  holidayKey = key;
+
+  const result = await loadHolidays(country, years, { force });
+  if (key !== holidayKey) return; // The user changed the country while we waited.
+
+  holidayInfo = { country, ...result };
+  render(getState());
+}
+
 // ---------- Draw everything ----------
 
 // This runs one time at the start, and again every time the data changes.
@@ -185,6 +211,18 @@ function render(state) {
 
   renderMetrics(summary);
   renderStatusBadge(getStatus(summary));
+  // Holidays for an old country would be wrong, so we ignore them.
+  const country = state.settings.country || "NG";
+  const holidaysReady = holidayInfo.country === country;
+  renderProjectionPanel(
+    projectionPanel,
+    projectBalance(state, {
+      now: new Date(),
+      rates,
+      holidays: holidaysReady ? holidayInfo.holidays : {},
+    }),
+    holidaysReady ? holidayInfo : null
+  );
   const codesInUse = getCurrenciesInUse(state);
   const ratesReady = ratesInfo.base === state.settings.baseCurrency;
   const oldRates = ratesReady
@@ -261,9 +299,13 @@ function startApp() {
     // If the main currency or the other currencies changed, ask for rates again.
     const base = newState.settings.baseCurrency;
     if (`${base}:${getCurrenciesInUse(newState).join(",")}` !== ratesKey) refreshRates();
+    // If the country changed, ask for holidays again.
+    const country = newState.settings.country || "NG";
+    if (`${country}:${getYearsAhead().join(",")}` !== holidayKey) refreshHolidays();
   });
   render(state);
   refreshRates();
+  refreshHolidays();
 
   // Switch pages when the web address changes.
   window.addEventListener("hashchange", showRoute);

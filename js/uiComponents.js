@@ -345,7 +345,7 @@ export function setFormCurrency(form, code) {
 }
 
 // Draw the settings form: main currency and the money the user has now.
-// onSave({ baseCurrency, currentBalance }) must give back { ok, error? }
+// onSave({ baseCurrency, currentBalance, country }) must give back { ok, error? }
 export function renderSettingsForm(panel, settings, onSave) {
   panel.innerHTML = `
     <form class="settings-form" novalidate>
@@ -355,6 +355,9 @@ export function renderSettingsForm(panel, settings, onSave) {
         </label>
         <label>Money I have now
           <input name="currentBalance" type="number" step="0.01" inputmode="decimal" required />
+        </label>
+        <label>Country code for holidays (like NG)
+          <input name="country" type="text" maxlength="2" required />
         </label>
       </div>
       <button type="submit" class="btn">Save settings</button>
@@ -366,12 +369,14 @@ export function renderSettingsForm(panel, settings, onSave) {
   const message = panel.querySelector(".form-message");
   form.elements.baseCurrency.value = settings.baseCurrency;
   form.elements.currentBalance.value = settings.currentBalance;
+  form.elements.country.value = settings.country || "NG";
 
   form.addEventListener("submit", (event) => {
     event.preventDefault();
     const result = onSave({
       baseCurrency: form.elements.baseCurrency.value,
       currentBalance: form.elements.currentBalance.value,
+      country: form.elements.country.value,
     });
     message.textContent = result.ok ? "Saved." : result.error;
     message.classList.toggle("form-message--error", !result.ok);
@@ -540,8 +545,167 @@ export function renderTransactionsTable(rows, baseCurrency, onRemove) {
   }
 }
 
-// ---------- Dashboard pieces ----------
+// ---------- Forecast (day, week and month) ----------
 
+const PROJECTION_TABS = [
+  { name: "day", label: "Day" },
+  { name: "week", label: "Week" },
+  { name: "month", label: "Month" },
+];
+const DAY_TAB_DAYS = 30;
+
+// Remember which tab is open, because the panel is drawn again on every change.
+let openProjectionTab = "day";
+
+// Turn "2026-12-09" into a month name, like "December 2026".
+function formatMonth(text) {
+  const [year, month] = String(text).split("-").map(Number);
+  return new Date(year, month - 1, 1).toLocaleDateString(undefined, {
+    month: "long",
+    year: "numeric",
+  });
+}
+
+// A money cell. Money below zero gets the red style.
+function makeMoneyCell(amount, currency) {
+  const cell = makeElement("td", formatMoney(amount, currency));
+  if (amount < 0) cell.classList.add("is-negative");
+  return cell;
+}
+
+// Make a table from a list of headings and a list of ready rows.
+function makeTable(headings, rows) {
+  const wrap = makeElement("div", undefined, "table-wrap");
+  const table = document.createElement("table");
+  const head = document.createElement("thead");
+  const headRow = document.createElement("tr");
+  for (const text of headings) headRow.append(makeElement("th", text));
+  head.append(headRow);
+
+  const body = document.createElement("tbody");
+  body.append(...rows);
+
+  table.append(head, body);
+  wrap.append(table);
+  return wrap;
+}
+
+// What happened on one day, as short text. Example: "Rent -$50.00, Pay +$500.00"
+function describeMoves(moves, currency) {
+  return moves
+    .map((move) => {
+      const sign = move.amount > 0 ? "+" : "-";
+      return `${move.name} ${sign}${formatMoney(Math.abs(move.amount), currency)}`;
+    })
+    .join(", ");
+}
+
+function makeDayRows(days, currency) {
+  return days.map((day) => {
+    const row = document.createElement("tr");
+    row.append(
+      makeElement("td", formatDate(day.date)),
+      makeElement("td", describeMoves(day.moves, currency) || "-"),
+      makeElement("td", day.holidays.join(", ") || "-"),
+      makeMoneyCell(day.balance, currency)
+    );
+    return row;
+  });
+}
+
+function makeGroupRows(groups, currency, labelFor) {
+  return groups.map((group) => {
+    const row = document.createElement("tr");
+    row.append(
+      makeElement("td", labelFor(group)),
+      makeElement("td", formatMoney(group.income, currency)),
+      makeElement("td", formatMoney(group.outgoing, currency)),
+      makeMoneyCell(group.lowest, currency),
+      makeMoneyCell(group.endBalance, currency)
+    );
+    return row;
+  });
+}
+
+// Draw the forecast on the dashboard, with Day, Week and Month tabs.
+// projection: what projectBalance gives back.
+// holidayInfo: { error } from the holiday service, or null while we do not have it.
+export function renderProjectionPanel(panel, projection, holidayInfo) {
+  const currency = projection.baseCurrency;
+
+  const tabs = makeElement("div", undefined, "tabs");
+  tabs.setAttribute("role", "tablist");
+  tabs.setAttribute("aria-label", "Forecast");
+
+  const panels = {
+    day: makeTable(
+      ["Date", "What happens", "Holiday", "Balance at end of day"],
+      makeDayRows(projection.days.slice(0, DAY_TAB_DAYS), currency)
+    ),
+    week: makeTable(
+      ["Week", "Money in", "Money out", "Lowest", "End of week"],
+      makeGroupRows(
+        projection.weeks,
+        currency,
+        (group) => `${formatDate(group.start)} to ${formatDate(group.end)}`
+      )
+    ),
+    month: makeTable(
+      ["Month", "Money in", "Money out", "Lowest", "End of month"],
+      makeGroupRows(projection.months, currency, (group) => formatMonth(group.start))
+    ),
+  };
+
+  function openTab(name) {
+    openProjectionTab = name;
+    for (const button of tabs.children) {
+      const isOpen = button.dataset.tab === name;
+      button.setAttribute("aria-selected", String(isOpen));
+      button.classList.toggle("active", isOpen);
+    }
+    for (const [key, element] of Object.entries(panels)) {
+      element.hidden = key !== name;
+    }
+  }
+
+  for (const tab of PROJECTION_TABS) {
+    const button = makeElement("button", tab.label, "tab-btn");
+    button.type = "button";
+    button.setAttribute("role", "tab");
+    button.dataset.tab = tab.name;
+    button.addEventListener("click", () => openTab(tab.name));
+    tabs.append(button);
+    panels[tab.name].setAttribute("role", "tabpanel");
+  }
+
+  panel.replaceChildren(tabs, panels.day, panels.week, panels.month);
+  panel.append(
+    makeElement(
+      "p",
+      "Only your saved income, bills, events, loans and installments are counted. No other spending is guessed.",
+      "rates-meta"
+    )
+  );
+
+  if (holidayInfo) {
+    panel.append(
+      makeElement(
+        "p",
+        "Holidays are from Nager.Date. Moon-based holidays may be missing.",
+        "rates-meta"
+      )
+    );
+    if (holidayInfo.error) {
+      panel.append(
+        makeElement("p", `We could not get all holidays. ${holidayInfo.error}`, "rate-warning")
+      );
+    }
+  }
+
+  openTab(openProjectionTab);
+}
+
+// ---------- Dashboard pieces ----------
 // Fill the three number cards. "summary" comes from calculateSafeSpending.
 export function renderMetrics(summary) {
   const money = (number) => formatMoney(number, summary.baseCurrency);

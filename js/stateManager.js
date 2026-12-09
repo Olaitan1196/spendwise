@@ -19,7 +19,7 @@ function todayText() {
 // The data when the app is brand new.
 function createDefaultState() {
   return {
-    settings: { baseCurrency: "USD", currentBalance: 0, balanceDate: todayText() },
+    settings: { baseCurrency: "USD", currentBalance: 0, balanceDate: todayText(), country: "NG" },
     incomes: [],
     obligations: [],
     expenses: [],
@@ -280,6 +280,16 @@ export function setBaseCurrency(code) {
     return { ok: false, error: "Currency must be a 3 letter code, like USD." };
   }
   state.settings.baseCurrency = code.toUpperCase();
+  commit();
+  return { ok: true };
+}
+
+// The country used for holidays. A 2 letter code, like NG.
+export function setCountry(code) {
+  if (!/^[A-Za-z]{2}$/.test(code || "")) {
+    return { ok: false, error: "Country must be a 2 letter code, like NG." };
+  }
+  state.settings.country = code.toUpperCase();
   commit();
   return { ok: true };
 }
