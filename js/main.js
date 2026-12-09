@@ -14,7 +14,7 @@ import {
   addInstallment,
   removeItem,
 } from "./stateManager.js";
-import { calculateSafeSpending } from "./calculatorModule.js";
+import { calculateSafeSpending, getWeeklySaving } from "./calculatorModule.js";
 import {
   renderEntryForm,
   setFormCurrency,
@@ -151,7 +151,9 @@ function render(state) {
   );
   // Expenses: newest first. Events: the soonest first.
   const expenses = [...state.expenses].sort((a, b) => b.date.localeCompare(a.date));
-  const events = [...state.events].sort((a, b) => a.date.localeCompare(b.date));
+  const events = [...state.events]
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((event) => ({ ...event, weeklySaving: getWeeklySaving(event) }));
   renderItemList(expenseList, expenses, (id) => removeWithConfirm("expenses", id), "expense");
   renderItemList(eventList, events, (id) => removeWithConfirm("events", id), "event");
   renderItemList(loanList, state.loans, (id) => removeWithConfirm("loans", id), "loan");

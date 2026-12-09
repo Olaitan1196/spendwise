@@ -73,7 +73,13 @@ const DETAIL_BUILDERS = {
     formatDate(item.date),
     capitalize(item.category || "other"),
   ],
-  event: (item) => [formatMoney(item.amount, item.currency), formatDate(item.date)],
+  event: (item) => {
+    const details = [formatMoney(item.amount, item.currency), formatDate(item.date)];
+    if (item.weeklySaving > 0) {
+      details.push(`Save ${formatMoney(item.weeklySaving, item.currency)} a week`);
+    }
+    return details;
+  },
   loan: (item) => {
     const details = [
       formatMoney(item.amount, item.currency),
