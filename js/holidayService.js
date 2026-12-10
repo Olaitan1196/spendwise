@@ -16,7 +16,7 @@ function readCache() {
   try {
     const saved = JSON.parse(localStorage.getItem(CACHE_KEY));
     if (saved && typeof saved === "object" && !Array.isArray(saved)) return saved;
-  } catch (error) {
+  } catch {
     // Bad or missing data. We act as if nothing was saved.
   }
   return {};
@@ -25,7 +25,7 @@ function readCache() {
 function saveCache(cache) {
   try {
     localStorage.setItem(CACHE_KEY, JSON.stringify(cache));
-  } catch (error) {
+  } catch {
     // Storage is full or blocked. The app still works without a cache.
   }
 }

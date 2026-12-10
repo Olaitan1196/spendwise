@@ -19,7 +19,7 @@ function readCache() {
     if (saved && typeof saved.base === "string" && saved.rates && typeof saved.rates === "object") {
       return saved;
     }
-  } catch (error) {
+  } catch {
     // Bad or missing data. We act as if nothing was saved.
   }
   return null;
@@ -28,7 +28,7 @@ function readCache() {
 function saveCache(cache) {
   try {
     localStorage.setItem(CACHE_KEY, JSON.stringify(cache));
-  } catch (error) {
+  } catch {
     // Storage is full or blocked. The app still works without a cache.
   }
 }
@@ -81,7 +81,7 @@ async function requestEachRate(base, codes, fetchImpl) {
   for (const code of codes) {
     try {
       Object.assign(rates, await requestRates(base, [code], fetchImpl));
-    } catch (error) {
+    } catch {
       // This currency has no rate. We skip it.
     }
   }
@@ -138,7 +138,7 @@ export async function loadRates(base, codes, options = {}) {
         // 422 means one of the codes is not a real currency. Ask for each one alone.
         if (problem.status !== 422) throw problem;
         got = await requestEachRate(base, codes, fetchImpl);
-        if (Object.keys(got).length === 0) throw new Error("No new rates came back.");
+        if (Object.keys(got).length === 0) throw new Error("No new rates came back.", { cause: problem });
       }
       rates = { ...saved, ...got };
       fetchedAt = now.getTime();

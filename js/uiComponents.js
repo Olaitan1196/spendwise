@@ -33,7 +33,7 @@ function capitalize(text) {
 export function formatMoney(amount, currency) {
   try {
     return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(amount);
-  } catch (error) {
+  } catch {
     return `${Number(amount).toFixed(2)} ${currency}`;
   }
 }

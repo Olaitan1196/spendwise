@@ -247,3 +247,26 @@ input:focus, select:focus, .btn:focus-visible { outline: 2px solid var(--teal-li
   border-left: 3px solid var(--gold);
   font-size: var(--fs-sm);
 }
+
+/* ---------- Page animation: fade and slide up ---------- */
+@keyframes page-enter {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.view:not([hidden]) {
+  animation: page-enter 0.35s ease-out;
+}
+
+/* People who turn off motion on their device get no animation */
+@media (prefers-reduced-motion: reduce) {
+  .view:not([hidden]) {
+    animation: none;
+  }
+}
